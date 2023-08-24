@@ -1,10 +1,10 @@
 {
-  "name": "next-snipcart-store",
+  "name": "frontend",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && next export",
+    "build": "set NODE_OPTIONS=--openssl-legacy-provider && next build && next export -o build/",
     "start": "next start"
   },
   "dependencies": {
