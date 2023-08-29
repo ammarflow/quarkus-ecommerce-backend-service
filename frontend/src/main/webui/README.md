@@ -1,43 +1,29 @@
-![React ecommerce tutorial with Snipcart](https://www.datocms-assets.com/48401/1637161493-react-ecommerce-og.png)
-# How to Build a React E-Commerce Web App
+# How to Create an Ecommerce Site with React
 
-This is a demo project using [Snipcart](https://snipcart.com) to create an e-commerce store with [Next.js](https://nextjs.org/).
+The code to accompany [this SitePoint tutorial](https://www.sitepoint.com/how-to-create-an-ecommerce-site-with-react/) on creating a basic ecommerce site with React, using React Context for state management, and adding a basic method for handling authentication and cart management.
 
-👀 **Read the step-by-step tutorial [here](https://snipcart.com/blog/react-ecommerce-tutorial)**
+## Requirements
 
-## Getting Started
+* [Node.js](http://nodejs.org/)
 
-### Environment File
+## Installation Steps (if applicable)
 
-Create a file called `.env.local` at the root of the project with:
+1. Clone repo
+2. Run `npm install`
+3. Run `./node_modules/.bin/json-server-auth ./backend/db.json --port 3001` to start the backend server
+4. Run `npm start` to start the Create React App dev server 
+5. Visit [http://localhost:3000/](http://localhost:3000/)
+6. Log in with either `regular@example.com` or `admin@example.com` and the password `password`.
 
-```
-NEXT_PUBLIC_SNIPCART_API_KEY="[Your Snipcart API Key]"
-```
+## License
 
-### Running the Project
+SitePoint's code archives and code examples are licensed under the MIT license.
 
-Start your development server:
+Copyright © 2020 SitePoint
 
-```bash
-npm run dev
-# or
-yarn dev
-```
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-## Learn More
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/import?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
