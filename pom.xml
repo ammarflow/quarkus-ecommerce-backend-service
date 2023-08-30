@@ -21,8 +21,8 @@
     </properties>
 
     <modules>
-        <module>product-data-service</module>
-        <module>price-data-service</module>
+        <module>product-service</module>
+        <module>authentication-service</module>
         <module>checkout-service</module>
         <module>order-service</module>
         <module>frontend</module>
