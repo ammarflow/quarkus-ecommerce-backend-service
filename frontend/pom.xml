@@ -11,10 +11,6 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <properties>
-        <openapi.generator.version>6.6.0</openapi.generator.version>
-        <openapi.generator.api.package>de.retit.api</openapi.generator.api.package>
-    </properties>
 
     <dependencies>
         <dependency>

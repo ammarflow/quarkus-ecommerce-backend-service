@@ -12,10 +12,68 @@
     </parent>
 
 
-    <dependencies>
+    <dependencies><!-- for the model generation -->
+        <dependency>
+            <groupId>io.swagger</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest-client-reactive</artifactId>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>${openapi.generator.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/authentication-openapi.yaml</inputSpec>
+                            <generatorName>jaxrs-resteasy-eap</generatorName>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateApiTests>false</generateApiTests>
+                            <generateApis>true</generateApis>
+                            <generateModelTests>false</generateModelTests>
+                            <generateModels>true</generateModels>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <generateSupportingFiles>false</generateSupportingFiles>
+                            <apisToGenerate>
+                                UsageModelElementTypeService,DatascopeManagementService,DatascopeService,DatasourceService,DatasourceTypeService,ImporterService,ProjectService,AgentMetaDataService,MeasurementDataService,AllocationModelService,EditorSettingsService,ChartsService,FeatureFlagService,PerformanceDataAdministrationService,RepositoryModelService,SimulationResultService,ResourceEnvironmentModelService,SimulatorConfigurationService,SimulatorService,SystemModelService,TreeviewerService,TransactionOverviewService,UserCapacityService,UserService,UsageModelService,StripeKeyService,ComparisonService,SubscriptionService,TicketService,OpentelemetryService,NotificationService
+                            </apisToGenerate>
+                            <modelPackage>${openapi.generator.api.package}.model</modelPackage>
+                            <apiPackage>${openapi.generator.api.package}</apiPackage>
+                            <invokerPackage>${openapi.generator.api.package}.invoker</invokerPackage>
+                            <configOptions>
+                                <sourceFolder>src/gen/java/main</sourceFolder>
+                                <serializationLibrary>jackson</serializationLibrary>
+                                <useTags>true</useTags>
+                                <dateLibrary>java-8</dateLibrary>
+                                <useJakartaEe>true</useJakartaEe>
+                            </configOptions>
+                            <configHelp>false</configHelp>
+                            <templateResourcePath>
+                                ${project.basedir}/src/main/resources/templates/JavaJaxRS/resteasy/eap
+                            </templateResourcePath>
+                            <importMappings>
+                                ExportTraceServiceRequest=io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest,ExportTraceServiceResponse=io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse
+                            </importMappings>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

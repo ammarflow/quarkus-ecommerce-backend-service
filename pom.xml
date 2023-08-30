@@ -18,6 +18,8 @@
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.version>3.3.0</quarkus.platform.version>
+        <openapi.generator.version>6.6.0</openapi.generator.version>
+        <openapi.generator.api.package>edu.hm.dako</openapi.generator.api.package>
     </properties>
 
     <modules>
@@ -44,10 +46,23 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <!-- for the model generation -->
+            <dependency>
+                <groupId>io.swagger</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>1.6.11</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-resteasy-reactive</artifactId>
