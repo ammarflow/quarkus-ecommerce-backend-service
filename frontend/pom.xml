@@ -11,6 +11,11 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
+    <properties>
+        <openapi.generator.version>6.6.0</openapi.generator.version>
+        <openapi.generator.api.package>de.retit.api</openapi.generator.api.package>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.quarkiverse.quinoa</groupId>
@@ -18,4 +23,42 @@
             <version>2.1.0</version>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>${openapi.generator.version}</version>
+                <executions>
+                    <execution>
+                        <id>javascript</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.parent.basedir}/authentication-service/src/main/resources/authentication-openapi.yaml</inputSpec>
+                            <generatorName>javascript-flowtyped</generatorName>
+                            <output>${project.build.directory}/generated-sources/javascript</output>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateApiTests>false</generateApiTests>
+                            <generateApis>true</generateApis>
+                            <generateSupportingFiles>true</generateSupportingFiles>
+                            <generateModelTests>false</generateModelTests>
+                            <generateModels>true</generateModels>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <apisToGenerate>UsageModelElementTypeService,DatascopeManagementService,DatascopeService,DatasourceService,DatasourceTypeService,ImporterService,ProjectService,AgentMetaDataService,MeasurementDataService,AllocationModelService,EditorSettingsService,ChartsService,FeatureFlagService,PerformanceDataAdministrationService,RepositoryModelService,SimulationResultService,ResourceEnvironmentModelService,SimulatorConfigurationService,SimulatorService,SystemModelService,TreeviewerService,TransactionOverviewService,UserCapacityService,UserService,UsageModelService,StripeKeyService,ComparisonService,SubscriptionService,TicketService,NotificationService</apisToGenerate>
+                            <templateResourcePath>${project.basedir}/src/main/webui/src/api</templateResourcePath>
+                            <configOptions>
+                                <npmName>@RETIT/retit-pas-api-client</npmName>
+                                <npmVersion>${project.version}</npmVersion>
+                                <npmRepository>https://retit-support.de/gitlab/api/v4/projects/37/packages/npm/</npmRepository>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

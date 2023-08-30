@@ -1,0 +1,65 @@
+openapi: 3.0.3
+info:
+  title: E-Commerce Authentication API
+  description: This is the API documentation of the Authentication service.
+  contact:
+    email: dako-student@hm.edu
+  version: "1.0"
+paths:
+  /login:
+    post:
+      tags:
+        - Authentication Service
+      operationId: login
+      parameters:
+        - name: x-dako-team-id
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginPostData'
+
+      responses:
+        default:
+          description: default response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoginResultData'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    LoginPostData:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    LoginResultData:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserData'
+    UserData:
+      type: object
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+security:
+  - BearerAuth: [ ]
