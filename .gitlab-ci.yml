@@ -13,3 +13,4 @@ cache:
     - 'mvn $MAVEN_CLI_OPTS verify'
 verify:
   <<: *verify
+  tags: [dako]
