@@ -9,4 +9,4 @@ This distributed e-commerce system consists of 5 main components:
 - An **order-service** that consumes orders from the checkout-service published via message.
 
 Those services are backed by a relational database (PostgreSQL) and a messaging system (Kafka) which
-are started using docker compose.
+are started using docker compose using the ./docker/docker-compose.yml.
