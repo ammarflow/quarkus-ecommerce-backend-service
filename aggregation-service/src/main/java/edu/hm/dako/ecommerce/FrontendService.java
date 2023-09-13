@@ -11,9 +11,13 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 
+import java.util.logging.Logger;
+
 
 @Path("/")
 public class FrontendService {
+
+    private static final Logger LOGGER = Logger.getLogger(FrontendService.class.getName());
 
     @GET
     @Path("products")
@@ -61,6 +65,17 @@ public class FrontendService {
                       "description": "House in an old Church"
                     }
                   ]""";
+    }
+
+
+    @POST
+    @Path("checkout")
+    public String checkout(String data) {
+
+        LOGGER.info("received checkout data, needs to be forwarded to order service: " + data);
+
+        // in real checkout --> inform product service about reduced item quantity
+        return null;
     }
 
     @POST

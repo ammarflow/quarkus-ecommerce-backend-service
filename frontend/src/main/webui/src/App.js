@@ -67,19 +67,25 @@ export default class App extends Component {
 
     const cart = this.state.cart;
 
+    axios.post(
+        `http://localhost:3001/checkout`,
+        { cart },
+    )
+
+    /** Old way of quantity update
     const products = this.state.products.map(p => {
       if (cart[p.name]) {
         p.stock = p.stock - cart[p.name].amount;
 
-        axios.put(
-          `http://localhost:3001/products/${p.id}`,
+        axios.post(
+          `http://localhost:3001/checkout`,
           { ...p },
         )
       }
       return p;
     });
 
-    this.setState({ products });
+    this.setState({ products });**/
     this.clearCart();
   };
 
