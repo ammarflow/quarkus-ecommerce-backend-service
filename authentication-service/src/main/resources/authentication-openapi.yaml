@@ -11,13 +11,6 @@ paths:
       tags:
         - Authentication Service
       operationId: login
-      parameters:
-        - name: x-dako-team-id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int32
       requestBody:
         content:
           application/json:
@@ -30,9 +23,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/LoginResultData'
+                $ref: '#/components/schemas/LoginResultData'
 
 components:
   securitySchemes:

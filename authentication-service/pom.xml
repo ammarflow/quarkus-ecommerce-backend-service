@@ -12,20 +12,23 @@
     </parent>
 
 
-    <dependencies><!-- for the model generation -->
+    <dependencies>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-resteasy-reactive-jackson</artifactId>
+        </dependency><!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-jwt</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.swagger</groupId>
             <artifactId>swagger-annotations</artifactId>
         </dependency>
-
+        <!-- https://mvnrepository.com/artifact/jakarta.validation/jakarta.validation-api -->
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-rest-client-jackson</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-rest-client-reactive</artifactId>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
         </dependency>
     </dependencies>
 
@@ -51,7 +54,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <apisToGenerate>
-                                UsageModelElementTypeService,DatascopeManagementService,DatascopeService,DatasourceService,DatasourceTypeService,ImporterService,ProjectService,AgentMetaDataService,MeasurementDataService,AllocationModelService,EditorSettingsService,ChartsService,FeatureFlagService,PerformanceDataAdministrationService,RepositoryModelService,SimulationResultService,ResourceEnvironmentModelService,SimulatorConfigurationService,SimulatorService,SystemModelService,TreeviewerService,TransactionOverviewService,UserCapacityService,UserService,UsageModelService,StripeKeyService,ComparisonService,SubscriptionService,TicketService,OpentelemetryService,NotificationService
+                                AuthenticationService
                             </apisToGenerate>
                             <modelPackage>${openapi.generator.api.package}.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}</apiPackage>
@@ -62,14 +65,12 @@
                                 <useTags>true</useTags>
                                 <dateLibrary>java-8</dateLibrary>
                                 <useJakartaEe>true</useJakartaEe>
+                                <implFolder>unused</implFolder>
                             </configOptions>
                             <configHelp>false</configHelp>
                             <templateResourcePath>
                                 ${project.basedir}/src/main/resources/templates/JavaJaxRS/resteasy/eap
                             </templateResourcePath>
-                            <importMappings>
-                                ExportTraceServiceRequest=io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest,ExportTraceServiceResponse=io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse
-                            </importMappings>
                         </configuration>
                     </execution>
                 </executions>

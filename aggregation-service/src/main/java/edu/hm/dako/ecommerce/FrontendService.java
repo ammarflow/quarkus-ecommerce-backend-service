@@ -1,7 +1,15 @@
 package edu.hm.dako.ecommerce;
 
+import edu.hm.dako.ApiClient;
+import edu.hm.dako.ApiException;
+import edu.hm.dako.authentication.AuthenticationServiceApi;
+import edu.hm.dako.authentication.model.LoginPostData;
+import edu.hm.dako.authentication.model.LoginResultData;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
 
 
 @Path("/")
@@ -55,21 +63,15 @@ public class FrontendService {
                   ]""";
     }
 
-    @GET
-    @Path("users")
-    public String getUsers() {
-        return """
-                [
-                    {
-                      "email": "regular@example.com",
-                      "password": "$2a$10$2myKMolZJoH.q.cyXClQXufY1Mc7ETKdSaQQCC6Fgtbe0DCXRBELG",
-                      "id": 1
-                    },
-                    {
-                      "email": "admin@example.com",
-                      "password": "$2a$10$w8qB40MdYkMs3dgGGf0Pu.xxVOOzWdZ5/Nrkleo3Gqc88PF/OQhOG",
-                      "id": 2
-                    }
-                  ]""";
+    @POST
+    @Path("login")
+    @Consumes({"application/json"})
+    @Produces({"application/json"})
+    public LoginResultData loginUser(LoginPostData loginPostData) throws ApiException {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8081");
+
+        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
+        return authenticationServiceApi.login(loginPostData);
     }
 }

@@ -2,7 +2,8 @@
 
 This distributed e-commerce system consists of 5 main components:
 
-- A **frontend** that is used as the interface for the end user
+- A **frontend** that is used as the interface for the end user (http://localhost:8080)
+- An **aggregation-service** that that aggregates data from the various services for the frontend (http://localhost:3001)
 - An **authentication-service** that is used to authenticate and authorize users
 - A **product-data-service** that is used to provide product data to the frontend
 - A **checkout-service** that takes the cart data from the frontend and converts it to an order
