@@ -10,10 +10,6 @@ This frontend code is based on [this SitePoint tutorial](https://www.sitepoint.c
 
 The frontend needs the aggregation service to run. 
 
-This services the data (products and users) from ./src/backend/db.json.
-
-This backend needs to be replaced by your own services.
-
 # Starting the frontend application
 
     mvn quarkus:dev
