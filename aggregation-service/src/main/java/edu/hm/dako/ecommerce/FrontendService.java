@@ -1,13 +1,14 @@
-package edu.hm.dako;
+package edu.hm.dako.ecommerce;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 
 
+@Path("/")
 public class FrontendService {
 
     @GET
-    @Path("/api/products")
+    @Path("products")
     public String getProducts() {
         return """
                 [
@@ -55,7 +56,7 @@ public class FrontendService {
     }
 
     @GET
-    @Path("/api/users")
+    @Path("users")
     public String getUsers() {
         return """
                 [

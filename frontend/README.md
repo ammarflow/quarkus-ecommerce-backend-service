@@ -8,9 +8,7 @@ This frontend code is based on [this SitePoint tutorial](https://www.sitepoint.c
 
 # Starting the "fake" Backend
 
-You can start a fake backend for the e-commerce system using the following command:
-
-    ./node_modules/.bin/json-server-auth ./src/backend/db.json --port 3001
+The frontend needs the aggregation service to run. 
 
 This services the data (products and users) from ./src/backend/db.json.
 

@@ -28,6 +28,7 @@
         <module>checkout-service</module>
         <module>order-service</module>
         <module>frontend</module>
+        <module>aggregation-service</module>
     </modules>
 
     <dependencyManagement>
