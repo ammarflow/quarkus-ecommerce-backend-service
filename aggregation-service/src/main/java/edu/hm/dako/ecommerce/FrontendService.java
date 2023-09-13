@@ -67,6 +67,14 @@ public class FrontendService {
                   ]""";
     }
 
+    @POST
+    @Path("products")
+    public String addProduct(String data) {
+
+        LOGGER.info("received data about a new product, needs to be forwarded to product service: " + data);
+
+        return null;
+    }
 
     @POST
     @Path("checkout")
