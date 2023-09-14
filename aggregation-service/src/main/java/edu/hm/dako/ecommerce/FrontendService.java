@@ -20,6 +20,39 @@ public class FrontendService {
     private static final Logger LOGGER = Logger.getLogger(FrontendService.class.getName());
 
     @GET
+    @Path("orders")
+    public String getOrders() {
+        return """
+                [
+                    {
+                        "orderId": "1",
+                        "userId": "12345",
+                        "totalPrice": "223.00",
+                        "items": [
+                            {
+                              "productId": "hdmdu0t80yjkfqselfc",
+                              "name": "shoes",
+                              "quantity": 2,
+                              "price": 100.00,
+                              "shortDesc": "Nulla facilisi. Curabitur at lacus ac velit ornare lobortis.",
+                              "description": "Cras sagittis. Praesent nec nisl a purus blandit viverra. Ut leo. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Fusce a quam."
+                            },
+                            {
+                              "productId": "3dc7fiyzlfmkfqseqam",
+                              "name": "bags",
+                              "quantity": 1,
+                              "price": 23.00,
+                              "shortDesc": "Nulla facilisi. Curabitur at lacus ac velit ornare lobortis.",
+                              "description": "Cras sagittis. Praesent nec nisl a purus blandit viverra. Ut leo. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Fusce a quam."
+                            }
+                        ]
+                    }
+                    
+                  ]""";
+    }
+
+
+    @GET
     @Path("products")
     public String getProducts() {
         return """

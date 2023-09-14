@@ -1,0 +1,57 @@
+import React from "react";
+
+const Order = props => {
+  const { order } = props;
+  return (
+    <div className=" column is-half">
+      <div className="box">
+        <div className="media">
+          <div className="media-left">
+            <figure className="image is-64x64">
+              <img
+                class="is-rounded"
+                src="https://bulma.io/images/placeholders/128x128.png"
+                alt={order.orderId}
+              />
+            </figure>
+          </div>
+          <div className="media-content">
+            <b style={{ textTransform: "capitalize" }}>
+              {" Order Id "}{order.orderId} {" "}
+              <span className="tag is-primary">${order.totalPrice}</span>
+            </b>
+            {order.items && order.items.length ? (
+                order.items.map((orderItem, index) => (
+                   <div>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
+                   <b style={{ textTransform: "capitalize" }}>{orderItem.name}</b> {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "}  {orderItem.price} {"]"}</div>
+                ))
+              ): (
+               <div className="column">
+                 <span className="title has-text-grey-light">
+                   No order items found!
+                 </span>
+               </div>
+             )}
+            <div>{order.shortDesc}</div>
+            <div className="is-clearfix">
+              <button
+                className="button is-small is-outlined is-primary   is-pulled-right"
+                onClick={() =>
+                  props.addToCart({
+                    id: order.name,
+                    order,
+                    amount: 1
+                  })
+                }
+              >
+                Cancel Order
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Order;

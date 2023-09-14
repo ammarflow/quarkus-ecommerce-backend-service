@@ -8,6 +8,7 @@ import AddProduct from './components/AddProduct';
 import Cart from './components/Cart';
 import Login from './components/Login';
 import ProductList from './components/ProductList';
+import OrderList from './components/OrderList';
 
 import Context from "./Context";
 
@@ -26,10 +27,11 @@ export default class App extends Component {
     let cart = localStorage.getItem("cart");
 
     const products = await axios.get('http://localhost:3001/products');
+    const orders = await axios.get('http://localhost:3001/orders');
     user = user ? JSON.parse(user) : null;
     cart = cart? JSON.parse(cart) : {};
 
-    this.setState({ user,  products: products.data, cart });
+    this.setState({ user,  products: products.data, cart,  orders: orders.data });
   }
 
   addToCart = cartItem => {
@@ -183,6 +185,11 @@ export default class App extends Component {
                     { Object.keys(this.state.cart).length }
                   </span>
                 </Link>
+                {this.state.user && (
+                  <Link to="/orders" className="navbar-item">
+                    Orders
+                  </Link>
+                                )}
                 {!this.state.user ? (
                   <Link to="/login" className="navbar-item">
                     Login
@@ -200,6 +207,7 @@ export default class App extends Component {
               <Route exact path="/cart" element={<Cart />} />
               <Route exact path="/add-product" element={<AddProduct />} />
               <Route exact path="/products" element={<ProductList />} />
+              <Route exact path="/orders" element={<OrderList />} />
             </Routes>
           </div>
         </BrowserRouter>
