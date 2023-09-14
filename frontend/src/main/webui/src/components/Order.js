@@ -3,7 +3,7 @@ import React from "react";
 const Order = props => {
   const { order } = props;
   return (
-    <div className=" column is-half">
+    <div className=" column is-full">
       <div className="box">
         <div className="media">
           <div className="media-left">
@@ -22,8 +22,8 @@ const Order = props => {
             </b>
             {order.items && order.items.length ? (
                 order.items.map((orderItem, index) => (
-                   <div>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
-                   <b style={{ textTransform: "capitalize" }}>{orderItem.name}</b> {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "}  {orderItem.price} {"]"}</div>
+                   <div><small>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
+                   <b style={{ textTransform: "capitalize" }}>{orderItem.name}</b> {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "}  {orderItem.price} {"]"}</small></div>
                 ))
               ): (
                <div className="column">

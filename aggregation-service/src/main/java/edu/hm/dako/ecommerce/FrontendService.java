@@ -46,6 +46,28 @@ public class FrontendService {
                               "description": "Cras sagittis. Praesent nec nisl a purus blandit viverra. Ut leo. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Fusce a quam."
                             }
                         ]
+                    },{
+                        "orderId": "2",
+                        "userId": "12345",
+                        "totalPrice": "123.00",
+                        "items": [
+                            {
+                              "productId": "hdmdu0t80yjkfqselfc",
+                              "name": "shoes",
+                              "quantity": 1,
+                              "price": 100.00,
+                              "shortDesc": "Nulla facilisi. Curabitur at lacus ac velit ornare lobortis.",
+                              "description": "Cras sagittis. Praesent nec nisl a purus blandit viverra. Ut leo. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Fusce a quam."
+                            },
+                            {
+                              "productId": "3dc7fiyzlfmkfqseqam",
+                              "name": "bags",
+                              "quantity": 1,
+                              "price": 23.00,
+                              "shortDesc": "Nulla facilisi. Curabitur at lacus ac velit ornare lobortis.",
+                              "description": "Cras sagittis. Praesent nec nisl a purus blandit viverra. Ut leo. Donec quam felis, ultricies nec, pellentesque eu, pretium quis, sem. Fusce a quam."
+                            }
+                        ]
                     }
                     
                   ]""";
