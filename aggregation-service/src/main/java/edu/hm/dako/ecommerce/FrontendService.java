@@ -6,6 +6,7 @@ import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.authentication.model.LoginPostData;
 import edu.hm.dako.authentication.model.LoginResultData;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -73,6 +74,16 @@ public class FrontendService {
                   ]""";
     }
 
+
+
+    @DELETE
+    @Path("orders")
+    public String cancelOrder(String orderData) {
+
+        LOGGER.info("received data to cancel an order, needs to be forwarded to order service: " + orderData);
+
+        return null;
+    }
 
     @GET
     @Path("products")

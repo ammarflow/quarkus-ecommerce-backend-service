@@ -1,4 +1,5 @@
 import React from "react";
+import axios from 'axios';
 
 const Order = props => {
   const { order } = props;
@@ -32,16 +33,15 @@ const Order = props => {
                  </span>
                </div>
              )}
-            <div>{order.shortDesc}</div>
             <div className="is-clearfix">
               <button
                 className="button is-small is-outlined is-primary   is-pulled-right"
-                onClick={() =>
-                  props.addToCart({
-                    id: order.name,
-                    order,
-                    amount: 1
-                  })
+                onClick={() => {
+                  axios.delete(
+                        'http://localhost:3001/orders',
+                        { data: order }
+                      )
+                  }
                 }
               >
                 Cancel Order
