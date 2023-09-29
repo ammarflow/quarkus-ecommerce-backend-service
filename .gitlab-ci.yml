@@ -3,7 +3,7 @@ variables:
   MAVEN_CLI_OPTS: '--batch-mode --errors --fail-at-end --show-version -DinstallAtEnd=true -DdeployAtEnd=true'
 
 # For other maven/openjdk versions see: https://hub.docker.com/_/maven/
-image: maven:3.9.0-eclipse-temurin-17
+image: $CI_REGISTRY/brunnert/dockerhub-cache/maven-jdk17
 cache:
   paths:
     - .m2/repository
