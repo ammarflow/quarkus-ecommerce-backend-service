@@ -4,6 +4,8 @@ variables:
 
 # For other maven/openjdk versions see: https://hub.docker.com/_/maven/
 image: $CI_REGISTRY/brunnert/dockerhub-cache/maven-jdk17
+#alternative: mirror.gcr.io/library/maven:3.9.0-eclipse-temurin-17
+
 cache:
   paths:
     - .m2/repository
