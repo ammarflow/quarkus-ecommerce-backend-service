@@ -146,7 +146,7 @@ public class FrontendService {
     @Path("checkout")
     public String checkout(String data) {
 
-        LOGGER.info("received checkout data, needs to be forwarded to order service: " + data);
+        LOGGER.info("received checkout data, needs to be forwarded to checkout service: " + data);
 
         // in real checkout --> inform product service about reduced item quantity
         return null;

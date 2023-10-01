@@ -11,3 +11,5 @@ This distributed e-commerce system consists of 5 main components:
 
 Those services are backed by a relational database (PostgreSQL) and a messaging system (Kafka) which
 are started using docker compose using the ./docker/docker-compose.yml file.
+
+Initially, only the [frontend](frontend/README.md), [aggregation-service](aggregation-service/README.md) and [authentication-service](authentication-service/README.md) are interacting with each other and need to be started to execute the application. Over time, due to the required adjustments, all services need to be started to run the system.  
