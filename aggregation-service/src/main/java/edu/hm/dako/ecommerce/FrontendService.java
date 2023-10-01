@@ -148,7 +148,6 @@ public class FrontendService {
 
         LOGGER.info("received checkout data, needs to be forwarded to checkout service: " + data);
 
-        // in real checkout --> inform product service about reduced item quantity
         return null;
     }
 
