@@ -12,12 +12,16 @@ paths:
         - Order Service
       operationId: helloWorld
       parameters:
-        - name: x-dako-team-id
-          in: header
+        - name: first_name
+          in: query
           required: true
           schema:
-            type: integer
-            format: int32
+            type: string
+        - name: last_name
+          in: query
+          required: true
+          schema:
+            type: string
 
       responses:
         default:
@@ -38,9 +42,9 @@ components:
     HelloWorldData:
       type: object
       properties:
-        hello:
+        first_name:
           type: string
-        world:
+        last_name:
           type: string
 security:
   - BearerAuth: [ ]

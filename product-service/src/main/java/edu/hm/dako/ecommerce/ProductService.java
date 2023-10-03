@@ -44,7 +44,6 @@ public class ProductService implements ProductServiceApi {
 
         // removing an entity dbService.removeEntity(testEntity);
         // getting a specific entity dbService.getEntity(2l);
-
     }
 
 }
