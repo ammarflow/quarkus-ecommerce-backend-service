@@ -103,8 +103,8 @@ export default class App extends Component {
         const { email } = jwt_decode(res.data.access_token)
         const user = {
           email,
-          token: res.data.accessToken,
-          accessLevel: res.data.user.accessLevel
+          token: res.data.access_token,
+          accessLevel: res.data.user.access_level
         }
 
         this.setState({ user });
