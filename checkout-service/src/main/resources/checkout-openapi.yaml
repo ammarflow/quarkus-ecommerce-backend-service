@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: E-Commerce Product API
+  title: E-Commerce Checkout API
   description: This is the API documentation of the Checkout service.
   contact:
     name: Dako Student Team X
@@ -32,7 +32,6 @@ paths:
           content:
             application/json:
               schema:
-                type: object
                 $ref: '#/components/schemas/HelloWorldData'
         default:
           description: Bad request
