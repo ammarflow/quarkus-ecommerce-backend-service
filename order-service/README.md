@@ -12,5 +12,12 @@ provides a list of historical orders to the frontend.
 
     mvn quarkus:dev
 
+# Persisting data
+
+As the order service should store new orders arriving via messaging from the checkout and serve all historical orders for a given customer to the frontend, it makes sense to persist them in a database. This service therefore contains an in-memory database called "H2" (http://h2database.com/html/main.html) which can be used for this purpose and is started automatically when the service starts, examples on how to store, delete and query data from this database can be found in the following code locations:
+
+    edu.hm.dako.ecommerce.DBService (service that interacts with the database)
+    edu.hm.dako.ecommerce.TestEntity (data that is being stored in the database)
+    edu.hm.dako.ecommerce.OrderService.handlePersistenceIfRequired (example on how to use the TestEntity and DBService)
 
 
