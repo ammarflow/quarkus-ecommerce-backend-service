@@ -51,7 +51,7 @@
                     <!--Configure severities that fail the build. Default is MUST, SHOULD -->
                     <failOn>MUST</failOn>
                     <!-- The input file to validate -->
-                    <source>src/main/resources/product-openapi.yaml</source>
+                    <source>${project.basedir}/src/main/resources/product-openapi.yaml</source>
                     <!--Ignore certain rules. Default is none -->
                     <skipRules>
                         <skipRule>ApiAudienceRule</skipRule>
