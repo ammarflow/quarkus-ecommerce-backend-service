@@ -28,7 +28,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
             userData.setEmail(loginPostData.getEmail());
             userData.setId("1");
             if(loginPostData.getEmail().startsWith("admin")) {
-
+                userData.setAccessLevel(1);
             }
             loginResultData.setUser(userData);
             return loginResultData;

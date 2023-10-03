@@ -3,10 +3,13 @@ info:
   title: E-Commerce Authentication API
   description: This is the API documentation of the Authentication service.
   contact:
+    name: Dako Student Team X
     email: dako-student@hm.edu
+    url: http://localhost:8081
+  x-audience: external-public
   version: "1.0"
 paths:
-  /login:
+  /login-users:
     post:
       tags:
         - Authentication Service
@@ -18,12 +21,18 @@ paths:
               $ref: '#/components/schemas/LoginPostData'
 
       responses:
-        default:
+        200:
           description: default response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResultData'
+        default:
+          description: Bad request
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
 components:
   securitySchemes:
@@ -41,7 +50,7 @@ components:
     LoginResultData:
       type: object
       properties:
-        accessToken:
+        access_token:
           type: string
         user:
           $ref: '#/components/schemas/UserData'
@@ -50,8 +59,9 @@ components:
       properties:
         email:
           type: string
-        accessLevel:
+        access_level:
           type: integer
+          format: int32
         id:
           type: string
 security:
