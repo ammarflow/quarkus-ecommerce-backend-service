@@ -12,12 +12,12 @@ paths:
         - Product Service
       operationId: helloWorld
       parameters:
-        - name: firstname
+        - name: first_name
           in: query
           required: true
           schema:
             type: string
-        - name: lastname
+        - name: last_name
           in: query
           required: true
           schema:
@@ -42,9 +42,9 @@ components:
     HelloWorldData:
       type: object
       properties:
-        firstname:
+        first_name:
           type: string
-        lastname:
+        last_name:
           type: string
 security:
   - BearerAuth: [ ]

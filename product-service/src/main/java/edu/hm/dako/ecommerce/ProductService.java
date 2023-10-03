@@ -23,19 +23,20 @@ public class ProductService implements ProductServiceApi {
         HelloWorldData helloWorldData = new HelloWorldData();
 
         // set firstname passed by the client as query parameter to the response body
-        helloWorldData.setFirstname(firstname);
+        helloWorldData.setFirstName(firstname);
         // set lastname passed by the client as query parameter to the response body
-        helloWorldData.setLastname(lastname);
+        helloWorldData.setLastName(lastname);
 
         // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
         // to do this.
-        handlePersistenceIfRequired();
+        handlePersistenceIfRequired(helloWorldData);
 
         return List.of(helloWorldData);
     }
 
-    private void handlePersistenceIfRequired() {
-        TestEntity testEntity = dbService.createEntity("Persist Entity");
+    private void handlePersistenceIfRequired(HelloWorldData helloWorldData) {
+        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
+                + helloWorldData.getLastName());
 
         LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
 
