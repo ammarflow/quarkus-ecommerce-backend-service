@@ -18,8 +18,23 @@ public class ProductService implements ProductServiceApi {
     private DBService dbService;
 
     @Override
-    public List<HelloWorldData> helloWorld(Integer xDakoTeamId, SecurityContext securityContext) {
+    public List<HelloWorldData> helloWorld(String firstname, String lastname, SecurityContext securityContext) {
         // TODO implement services
+        HelloWorldData helloWorldData = new HelloWorldData();
+
+        // set firstname passed by the client as query parameter to the response body
+        helloWorldData.setFirstname(firstname);
+        // set lastname passed by the client as query parameter to the response body
+        helloWorldData.setLastname(lastname);
+
+        // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
+        // to do this.
+        handlePersistenceIfRequired();
+
+        return List.of(helloWorldData);
+    }
+
+    private void handlePersistenceIfRequired() {
         TestEntity testEntity = dbService.createEntity("Persist Entity");
 
         LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
@@ -28,6 +43,7 @@ public class ProductService implements ProductServiceApi {
 
         // removing an entity dbService.removeEntity(testEntity);
         // getting a specific entity dbService.getEntity(2l);
-        return List.of(new HelloWorldData());
+
     }
+
 }
