@@ -16,6 +16,8 @@ The frontend needs the [aggregation-service](../aggregation-service/README.md) a
 
 # Restart - Hint if Port 3000 is still used
 
+    Something is already running on port 3000.
+
 In case you try to restart the frontend application using the mvn quarkus:dev command and you get the error that port 3000 is still used, you should go to the task manager and kill all "Node.js" processes that are still running and then start the frontend application as outlined above.
 
 

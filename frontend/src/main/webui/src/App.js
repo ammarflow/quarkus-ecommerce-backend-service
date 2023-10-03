@@ -100,7 +100,7 @@ export default class App extends Component {
       })
 
       if(res.status === 200) {
-        const { email } = jwt_decode(res.data.accessToken)
+        const { email } = jwt_decode(res.data.access_token)
         const user = {
           email,
           token: res.data.accessToken,
