@@ -2,7 +2,7 @@
 
 This distributed e-commerce system consists of 5 main components:
 
-- A [frontend](frontend/README.md) that is used as the interface for the end user (http://localhost:8080)
+- A [frontend](frontend/README.md) that is used as the interface for the end user (http://localhost:3000 - the service also opens port 8080 but it is not used)
 - An [aggregation-service](aggregation-service/README.md) that that aggregates data from the various services for the frontend (http://localhost:3001)
 - An [authentication-service](authentication-service/README.md) that is used to authenticate and authorize users (http://localhost:8081)
 - A [product-service](product-service/README.md) that is used to provide product data to the frontend (http://localhost:8082)
