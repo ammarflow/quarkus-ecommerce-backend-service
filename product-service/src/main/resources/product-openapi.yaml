@@ -5,7 +5,7 @@ info:
   contact:
     name: Dako Student Team X
     email: dako-student@hm.edu
-    url: http://localhost:8083
+    url: http://localhost:8082
   x-audience: external-public
   version: "1.0"
 paths:

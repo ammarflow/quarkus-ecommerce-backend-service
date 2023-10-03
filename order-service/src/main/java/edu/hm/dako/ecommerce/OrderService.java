@@ -17,20 +17,20 @@ public class OrderService implements OrderServiceApi {
     private DBService dbService;
 
     @Override
-    public List<HelloWorldData> helloWorld(String firstname, String lastname, SecurityContext securityContext) {
+    public HelloWorldData helloWorld(String firstName, String lastName, SecurityContext securityContext) {
         // TODO implement services
         HelloWorldData helloWorldData = new HelloWorldData();
 
         // set firstname passed by the client as query parameter to the response body
-        helloWorldData.setFirstName(firstname);
+        helloWorldData.setFirstName(firstName);
         // set lastname passed by the client as query parameter to the response body
-        helloWorldData.setLastName(lastname);
+        helloWorldData.setLastName(lastName);
 
         // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
         // to do this.
         handlePersistenceIfRequired(helloWorldData);
 
-        return List.of(helloWorldData);
+        return helloWorldData;
     }
 
     private void handlePersistenceIfRequired(HelloWorldData helloWorldData) {

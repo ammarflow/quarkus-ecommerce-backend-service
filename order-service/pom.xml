@@ -43,6 +43,44 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>com.ethlo.zally</groupId>
+                <artifactId>zally-maven-plugin</artifactId>
+                <version>1.1.0</version>
+                <configuration>
+                    <!--Configure severities that fail the build. Default is MUST, SHOULD -->
+                    <failOn>MUST</failOn>
+                    <!-- The input file to validate -->
+                    <source>src/main/resources/order-openapi.yaml</source>
+                    <!--Ignore certain rules. Default is none -->
+                    <skipRules>
+                        <skipRule>ApiAudienceRule</skipRule>
+                        <skipRule>ApiIdentifierRule</skipRule>
+                        <skipRule>CommonFieldTypesRule</skipRule>
+                        <skipRule>SecureAllEndpointsWithScopesRule</skipRule>
+                        <skipRule>NoVersionInUriRule</skipRule>
+                        <skipRule>FunctionalNamingForHostnamesRule</skipRule>
+                    </skipRules>
+                    <!-- Write the result of the validation to file. Optional-->
+                    <resultFile>target/api_validation_result.yaml</resultFile>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>report</goal>
+                            <goal>validate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <dependency>
+                        <!-- The pluggable rule-set you want to run -->
+                        <groupId>org.zalando</groupId>
+                        <artifactId>zally-ruleset-zalando</artifactId>
+                        <version>2.1.0</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
                 <version>${openapi.generator.version}</version>
