@@ -1,13 +1,17 @@
 package edu.hm.dako.ecommerce;
 
+import edu.hm.dako.ApiClient;
 import edu.hm.dako.CheckoutServiceApi;
+import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.model.HelloWorldData;
 import jakarta.ws.rs.core.SecurityContext;
 
 public class CheckoutService implements CheckoutServiceApi {
 
     @Override
-    public HelloWorldData helloWorld(String firstName, String lastName, SecurityContext securityContext) {
+    public HelloWorldData helloWorld(String firstName, String lastName, String authorizationHeaderValue) {
+        validateToken(authorizationHeaderValue);
+
         // TODO implement services
         HelloWorldData helloWorldData = new HelloWorldData();
 
@@ -17,5 +21,14 @@ public class CheckoutService implements CheckoutServiceApi {
         helloWorldData.setLastName(lastName);
 
         return helloWorldData;
+    }
+
+    private void validateToken(String authorizationHeaderValue) {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8081");
+
+        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
+        // extract token fromauthorizationHeaderValue
+        //authenticationServiceApi.validate(token); -- once possible
     }
 }

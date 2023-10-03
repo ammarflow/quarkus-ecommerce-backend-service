@@ -45,6 +45,7 @@ components:
     BearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT  # optional, for documentation purposes only
   schemas:
     HelloWorldData:
       type: object

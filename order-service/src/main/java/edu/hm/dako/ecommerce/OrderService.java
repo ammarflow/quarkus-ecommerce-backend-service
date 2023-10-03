@@ -1,6 +1,8 @@
 package edu.hm.dako.ecommerce;
 
+import edu.hm.dako.ApiClient;
 import edu.hm.dako.OrderServiceApi;
+import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.model.HelloWorldData;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -17,7 +19,9 @@ public class OrderService implements OrderServiceApi {
     private DBService dbService;
 
     @Override
-    public HelloWorldData helloWorld(String firstName, String lastName, SecurityContext securityContext) {
+    public HelloWorldData helloWorld(String firstName, String lastName, String authorizationHeaderValue) {
+        validateToken(authorizationHeaderValue);
+
         // TODO implement services
         HelloWorldData helloWorldData = new HelloWorldData();
 
@@ -43,5 +47,14 @@ public class OrderService implements OrderServiceApi {
 
         // removing an entity dbService.removeEntity(testEntity);
         // getting a specific entity dbService.getEntity(2l);
+    }
+
+    private void validateToken(String authorizationHeaderValue) {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8081");
+
+        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
+        // extract token fromauthorizationHeaderValue
+        //authenticationServiceApi.validate(token); -- once possible
     }
 }

@@ -14,7 +14,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
 
 
     @Override
-    public LoginResultData login(LoginPostData loginPostData, SecurityContext securityContext) {
+    public LoginResultData login(LoginPostData loginPostData, String authorizationHeaderValue /** not used **/) {
 
         if (checkIfLoginDataIsValid(loginPostData)) {
             LoginResultData loginResultData = new LoginResultData();
