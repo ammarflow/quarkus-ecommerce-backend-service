@@ -8,6 +8,7 @@ import edu.hm.dako.authentication.model.LoginResultData;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -22,7 +23,8 @@ public class FrontendService {
 
     @GET
     @Path("orders")
-    public String getOrders() {
+    public String getOrders(@HeaderParam("Authorization") String authorizationHeaderValue) {
+        // fetching orders is only possible for logged-in users
         return """
                 [
                     {
@@ -78,8 +80,8 @@ public class FrontendService {
 
     @DELETE
     @Path("orders")
-    public String cancelOrder(String orderData) {
-
+    public String cancelOrder(String orderData, @HeaderParam("Authorization") String authorizationHeaderValue) {
+        // cancelling orders is only possible for logged-in users
         LOGGER.info("received data to cancel an order, needs to be forwarded to order service: " + orderData);
 
         return null;
@@ -88,6 +90,7 @@ public class FrontendService {
     @GET
     @Path("products")
     public String getProducts() {
+        // viewing products is possible for the public
         return """
                 [
                     {
@@ -135,8 +138,8 @@ public class FrontendService {
 
     @POST
     @Path("products")
-    public String addProduct(String data) {
-
+    public String addProduct(String data, @HeaderParam("Authorization") String authorizationHeaderValue) {
+        // adding products is only possible for logged-in admin users
         LOGGER.info("received data about a new product, needs to be forwarded to product service: " + data);
 
         return null;
@@ -144,8 +147,8 @@ public class FrontendService {
 
     @POST
     @Path("checkout")
-    public String checkout(String data) {
-
+    public String checkout(String data, @HeaderParam("Authorization") String authorizationHeaderValue) {
+        // adding products is only possible for logged-in users
         LOGGER.info("received checkout data, needs to be forwarded to checkout service: " + data);
 
         return null;

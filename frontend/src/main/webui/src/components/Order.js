@@ -10,7 +10,7 @@ const Order = props => {
           <div className="media-left">
             <figure className="image is-64x64">
               <img
-                class="is-rounded"
+                className="is-rounded"
                 src="https://bulma.io/images/placeholders/128x128.png"
                 alt={order.orderId}
               />
@@ -23,7 +23,7 @@ const Order = props => {
             </b>
             {order.items && order.items.length ? (
                 order.items.map((orderItem, index) => (
-                   <div><small>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
+                   <div key={index}><small>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
                    <b style={{ textTransform: "capitalize" }}>{orderItem.name}</b> {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "}  {orderItem.price} {"]"}</small></div>
                 ))
               ): (

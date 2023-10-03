@@ -109,6 +109,7 @@ export default class App extends Component {
 
         this.setState({ user });
         localStorage.setItem("user", JSON.stringify(user));
+        axios.defaults.headers.common['Authorization'] = `Bearer ${res.data.access_token}`;
         return true;
       } else {
         return false;
@@ -119,6 +120,7 @@ export default class App extends Component {
       e.preventDefault();
       this.setState({ user: null });
       localStorage.removeItem("user");
+      axios.defaults.headers.common['Authorization'] = ``;
     };
 
     addProduct = (product, callback) => {
