@@ -18,3 +18,9 @@ Similarly the docker containers can be stopped like this:
     docker compose -f ./docker/docker-compose.yml down
 
 Initially, only the [frontend](frontend/README.md), [aggregation-service](aggregation-service/README.md) and [authentication-service](authentication-service/README.md) are interacting with each other and need to be started to execute the application. Over time, due to the required adjustments, all services need to be started to run the system.  
+
+# Linting of the Open API Specifications
+
+In order to interact between the synchronous REST-based services, the interfaces definitions are described using Open API specifications in each project (https://swagger.io/specification/). Based on these specifications the interfaces of the services are generated as well as the clients to access these services. 
+
+In order to ensure that you follow best practices during the interface design, all open api specifications are being validated (linted) during the build. The validation rules are based on the rules specified by Zalando here: https://opensource.zalando.com/restful-api-guidelines/#. You need to make sure to follow all "MUST" rules otherwise the build will fail and you cannot complete the assignment. 
