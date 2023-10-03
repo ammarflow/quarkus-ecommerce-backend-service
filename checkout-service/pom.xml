@@ -15,23 +15,68 @@
     <dependencies>
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-opentelemetry</artifactId>
-        </dependency>
+            <artifactId>quarkus-resteasy-reactive-jackson</artifactId>
+        </dependency><!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-hibernate-orm</artifactId>
+            <artifactId>quarkus-smallrye-jwt</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-jdbc-postgresql</artifactId>
+            <groupId>io.swagger</groupId>
+            <artifactId>swagger-annotations</artifactId>
         </dependency>
+        <!-- https://mvnrepository.com/artifact/jakarta.validation/jakarta.validation-api -->
         <dependency>
-            <groupId>io.opentelemetry.instrumentation</groupId>
-            <artifactId>opentelemetry-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-rest-client-reactive</artifactId>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
         </dependency>
     </dependencies>
+
+
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>${openapi.generator.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/checkout-openapi.yaml</inputSpec>
+                            <generatorName>jaxrs-resteasy-eap</generatorName>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateApiTests>false</generateApiTests>
+                            <generateApis>true</generateApis>
+                            <generateModelTests>false</generateModelTests>
+                            <generateModels>true</generateModels>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <generateSupportingFiles>false</generateSupportingFiles>
+                            <apisToGenerate>
+                                CheckoutService
+                            </apisToGenerate>
+                            <modelPackage>${openapi.generator.api.package}.model</modelPackage>
+                            <apiPackage>${openapi.generator.api.package}</apiPackage>
+                            <invokerPackage>${openapi.generator.api.package}.invoker</invokerPackage>
+                            <configOptions>
+                                <sourceFolder>src/gen/java/main</sourceFolder>
+                                <serializationLibrary>jackson</serializationLibrary>
+                                <useTags>true</useTags>
+                                <dateLibrary>java-8</dateLibrary>
+                                <useJakartaEe>true</useJakartaEe>
+                                <implFolder>unused</implFolder>
+                            </configOptions>
+                            <configHelp>false</configHelp>
+                            <templateResourcePath>
+                                ${project.basedir}/../templates/JavaJaxRS/resteasy/eap
+                            </templateResourcePath>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

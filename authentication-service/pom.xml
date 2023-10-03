@@ -69,7 +69,7 @@
                             </configOptions>
                             <configHelp>false</configHelp>
                             <templateResourcePath>
-                                ${project.basedir}/src/main/resources/templates/JavaJaxRS/resteasy/eap
+                                ${project.basedir}/../templates/JavaJaxRS/resteasy/eap
                             </templateResourcePath>
                         </configuration>
                     </execution>
