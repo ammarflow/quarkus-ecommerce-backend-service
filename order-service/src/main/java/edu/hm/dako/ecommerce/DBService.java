@@ -3,7 +3,9 @@ package edu.hm.dako.ecommerce;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.transaction.Transactional;
+import jakarta.persistence.Query;
+
+import java.util.List;
 
 @ApplicationScoped
 public class DBService {
@@ -11,10 +13,24 @@ public class DBService {
     @Inject
     EntityManager em;
 
-    @Transactional
-    public void createEntity(String entityDescription) {
+    public TestEntity createEntity(String entityDescription) {
         TestEntity gift = new TestEntity();
         gift.setName(entityDescription);
         em.persist(gift);
+        return gift;
     }
+
+    public TestEntity getEntity(Long id) {
+        return em.find(TestEntity.class, id);
+    }
+
+    public void removeEntity(TestEntity entity) {
+        em.remove(entity);
+    }
+
+    public List<TestEntity> getAllEntitiesFromDB() {
+        Query query = em.createQuery("select t from " + TestEntity.class.getName() + " t", TestEntity.class);
+        return query.getResultList();
+    }
+
 }

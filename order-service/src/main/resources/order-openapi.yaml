@@ -1,0 +1,46 @@
+openapi: 3.0.3
+info:
+  title: E-Commerce Product API
+  description: This is the API documentation of the Order service.
+  contact:
+    email: dako-student@hm.edu
+  version: "1.0"
+paths:
+  /hello-world:
+    get:
+      tags:
+        - Order Service
+      operationId: helloWorld
+      parameters:
+        - name: x-dako-team-id
+          in: header
+          required: true
+          schema:
+            type: integer
+            format: int32
+
+      responses:
+        default:
+          description: default response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HelloWorldData'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    HelloWorldData:
+      type: object
+      properties:
+        hello:
+          type: string
+        world:
+          type: string
+security:
+  - BearerAuth: [ ]

@@ -14,18 +14,6 @@ networks:
 
 services:
 
-  postgres:
-    image: postgres
-    container_name: postgres
-    ports:
-      - "5432:5432"
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=service3db
-    #volumes:
-    #  - ./postgresql/init.sql:/docker-entrypoint-initdb.d/init.sql
-
 # see https://www.baeldung.com/ops/kafka-docker-setup
   zookeeper:
     image: confluentinc/cp-zookeeper:latest
