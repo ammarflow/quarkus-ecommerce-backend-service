@@ -4,9 +4,12 @@ import edu.hm.dako.ApiClient;
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.model.HelloWorldData;
-import jakarta.ws.rs.core.SecurityContext;
+import jakarta.inject.Inject;
 
 public class CheckoutService implements CheckoutServiceApi {
+
+    @Inject
+    private KafkaService kafkaService;
 
     @Override
     public HelloWorldData helloWorld(String firstName, String lastName, String authorizationHeaderValue) {
@@ -20,6 +23,8 @@ public class CheckoutService implements CheckoutServiceApi {
         // set lastname passed by the client as query parameter to the response body
         helloWorldData.setLastName(lastName);
 
+        sendMessage(helloWorldData);
+
         return helloWorldData;
     }
 
@@ -30,5 +35,9 @@ public class CheckoutService implements CheckoutServiceApi {
         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
         // extract token fromauthorizationHeaderValue
         //authenticationServiceApi.validate(token); -- once possible
+    }
+
+    private void sendMessage(HelloWorldData helloWorldData) {
+        kafkaService.publishCloudEvent(helloWorldData.getFirstName());
     }
 }
