@@ -8,6 +8,11 @@ provides a list of historical orders to the frontend.
 
     mvn clean verify
 
+# Starting the required services
+
+Please make sure that you have started the Kafka server using docker compose as outlined in the [README.md](../README.md)
+before you start the order service.
+
 # Starting the service
 
     mvn quarkus:dev
