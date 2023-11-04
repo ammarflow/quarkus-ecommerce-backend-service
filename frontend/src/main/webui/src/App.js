@@ -26,10 +26,15 @@ export default class App extends Component {
     let user = localStorage.getItem("user");
     let cart = localStorage.getItem("cart");
 
-    const products = await axios.get('http://localhost:3001/products');
-    const orders = await axios.get('http://localhost:3001/orders');
     user = user ? JSON.parse(user) : null;
     cart = cart? JSON.parse(cart) : {};
+
+    if(user != null) {
+        axios.defaults.headers.common['Authorization'] = `Bearer ${user.token}`
+    }
+
+    const products = await axios.get('http://localhost:3001/products');
+    const orders = await axios.get('http://localhost:3001/orders');
 
     this.setState({ user,  products: products.data, cart,  orders: orders.data });
   }
@@ -76,20 +81,6 @@ export default class App extends Component {
         {  cartItems },
     )
 
-    /** Old way of quantity update
-    const products = this.state.products.map(p => {
-      if (cart[p.name]) {
-        p.stock = p.stock - cart[p.name].amount;
-
-        axios.post(
-          `http://localhost:3001/checkout`,
-          { ...p },
-        )
-      }
-      return p;
-    });
-
-    this.setState({ products });**/
     this.clearCart();
   };
 
