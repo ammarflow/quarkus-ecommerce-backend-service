@@ -49,16 +49,14 @@ public class FrontendService {
 
     @DELETE
     @Path("orders")
-    public String cancelOrder(Order orderData, @HeaderParam("Authorization") String authorizationHeaderValue) {
+    public void cancelOrder(Order orderData, @HeaderParam("Authorization") String authorizationHeaderValue) {
         // cancelling orders is only possible for logged-in users
         try {
-            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue + ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
+            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue +
+                    ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not unmarshall order Data " + orderData);
         }
-
-
-        return null;
     }
 
     @GET
@@ -67,6 +65,10 @@ public class FrontendService {
         // viewing products is possible for the public
         List<Product> products = new ArrayList<>();
 
+        products.add(TestDataUtil.generateTestProduct());
+        products.add(TestDataUtil.generateTestProduct());
+        products.add(TestDataUtil.generateTestProduct());
+        products.add(TestDataUtil.generateTestProduct());
         products.add(TestDataUtil.generateTestProduct());
         products.add(TestDataUtil.generateTestProduct());
 
@@ -89,11 +91,16 @@ public class FrontendService {
 
     @POST
     @Path("checkout")
-    public String checkout(String data, @HeaderParam("Authorization") String authorizationHeaderValue) {
+    public void checkout(Cart cart, @HeaderParam("Authorization") String authorizationHeaderValue) {
         // adding products is only possible for logged-in users
-        LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue + ", needs to be forwarded to checkout service: " + data);
+        try {
+            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue +
+                    ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
+        } catch (JsonProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Could not unmarshall cart Data " + cart);
+        }
 
-        return null;
+
     }
 
     @POST

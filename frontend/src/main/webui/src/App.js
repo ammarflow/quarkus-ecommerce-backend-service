@@ -67,11 +67,13 @@ export default class App extends Component {
       return;
     }
 
-    const cart = this.state.cart;
+    let cart =  this.state.cart
+    const cartKeys = Object.keys(cart || {});
+    let cartItems = cartKeys.map(key => cart[key])
 
     axios.post(
         `http://localhost:3001/checkout`,
-        { cart },
+        {  cartItems },
     )
 
     /** Old way of quantity update
