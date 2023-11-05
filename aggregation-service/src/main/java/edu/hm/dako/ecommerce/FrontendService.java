@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-
 @Path("/")
 public class FrontendService {
 
@@ -45,7 +44,6 @@ public class FrontendService {
 
         return orders;
     }
-
 
     @DELETE
     @Path("orders")
@@ -99,8 +97,6 @@ public class FrontendService {
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not unmarshall cart Data " + cart);
         }
-
-
     }
 
     @POST

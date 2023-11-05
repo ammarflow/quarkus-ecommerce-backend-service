@@ -5,13 +5,8 @@ import edu.hm.dako.model.LoginPostData;
 import edu.hm.dako.model.LoginResultData;
 import edu.hm.dako.model.UserData;
 import io.smallrye.jwt.build.Jwt;
-import jakarta.ws.rs.core.SecurityContext;
-
-import java.util.Arrays;
-import java.util.HashSet;
 
 public class AuthenticationService implements AuthenticationServiceApi {
-
 
     @Override
     public LoginResultData login(LoginPostData loginPostData, String authorizationHeaderValue /** not used **/) {
@@ -27,7 +22,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
             UserData userData = new UserData();
             userData.setEmail(loginPostData.getEmail());
             userData.setId("1");
-            if(loginPostData.getEmail().startsWith("admin")) {
+            if (loginPostData.getEmail().startsWith("admin")) {
                 userData.setAccessLevel(0);
             } else {
                 userData.setAccessLevel(1);
@@ -37,8 +32,6 @@ public class AuthenticationService implements AuthenticationServiceApi {
         } else {
             throw new RuntimeException("Unauthenticated");
         }
-
-
     }
 
     private boolean checkIfLoginDataIsValid(LoginPostData loginPostData) {

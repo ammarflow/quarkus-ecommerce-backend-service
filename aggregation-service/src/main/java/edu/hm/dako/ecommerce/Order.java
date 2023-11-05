@@ -1,6 +1,5 @@
 package edu.hm.dako.ecommerce;
 
-
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
