@@ -20,5 +20,10 @@ The frontend needs the [aggregation-service](../aggregation-service/README.md) a
 
 In case you try to restart the frontend application using the mvn quarkus:dev command and you get the error that port 3000 is still used, you should go to the task manager and kill all "Node.js" or "node.exe" processes that are still running and then start the frontend application as outlined above.
 
+# Order History View
+
+Please note that the order history view is only updated during login or page refresh. So in case you want to see
+the latest orders in this view you need to refresh the orders view in the browser.
+
 
 
