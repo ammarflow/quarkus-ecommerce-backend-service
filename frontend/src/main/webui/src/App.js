@@ -103,6 +103,10 @@ export default class App extends Component {
         this.setState({ user });
         localStorage.setItem("user", JSON.stringify(user));
         axios.defaults.headers.common['Authorization'] = `Bearer ${res.data.access_token}`;
+
+
+        const orderRequestResult = await axios.get('http://localhost:3001/orders');
+        this.setState({ orders: orderRequestResult.data });
         return true;
       } else {
         return false;
@@ -112,6 +116,7 @@ export default class App extends Component {
     logout = e => {
       e.preventDefault();
       this.setState({ user: null });
+      this.setState({ orders: null });
       localStorage.removeItem("user");
       axios.defaults.headers.common['Authorization'] = ``;
     };
