@@ -92,6 +92,7 @@
                 <artifactId>maven-pmd-plugin</artifactId>
                 <version>3.19.0</version>
                 <configuration>
+                    <compileSourceRoots>${project.build.sourceDirectory}</compileSourceRoots>
                     <rulesets>
                         <ruleset>etc/pmd-configuration.xml</ruleset>
                     </rulesets>
@@ -113,6 +114,7 @@
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>3.3.0</version>
                 <configuration>
+                    <sourceDirectories>${project.build.sourceDirectory}</sourceDirectories>
                     <configLocation>etc/checkstyle-configuration.xml</configLocation>
                 </configuration>
                 <reportSets>
@@ -153,6 +155,7 @@
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>3.3.0</version>
                 <configuration>
+                    <sourceDirectories>${project.build.sourceDirectory}</sourceDirectories>
                     <configLocation>etc/checkstyle-configuration.xml</configLocation>
                     <consoleOutput>true</consoleOutput>
                     <failsOnError>true</failsOnError>
@@ -174,6 +177,7 @@
                 <artifactId>maven-pmd-plugin</artifactId>
                 <version>3.19.0</version>
                 <configuration>
+                    <compileSourceRoots>${project.build.sourceDirectory}</compileSourceRoots>
                     <rulesets>
                         <ruleset>etc/pmd-configuration.xml</ruleset>
                     </rulesets>

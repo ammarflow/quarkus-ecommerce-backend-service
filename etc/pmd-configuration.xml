@@ -67,6 +67,7 @@
     <exclude name="ExcessiveImports"/>
     <exclude name="ImmutableField"/>
     <exclude name="UseUtilityClass"/>
+    <exclude name="DataClass"/>
   </rule>
   <rule ref="category/java/design.xml/ImmutableField">
     <properties>
