@@ -32,7 +32,7 @@ public class FrontendService {
     @GET
     @Path("orders")
     @Produces({"application/json"})
-    public List<Order> getOrders(@HeaderParam("Authorization") String authorizationHeaderValue) {
+    public List<Order> getOrders(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         LOGGER.info("Received getOrders Call with Authorization header " + authorizationHeaderValue);
         // TODO fetching orders is only possible for logged-in users
         // TODO replace testOrders with real orders
@@ -47,7 +47,7 @@ public class FrontendService {
 
     @DELETE
     @Path("orders")
-    public void cancelOrder(Order orderData, @HeaderParam("Authorization") String authorizationHeaderValue) {
+    public void cancelOrder(final Order orderData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // cancelling orders is only possible for logged-in users
         try {
             LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue +
@@ -75,7 +75,7 @@ public class FrontendService {
 
     @POST
     @Path("products")
-    public Product addProduct(Product productData, @HeaderParam("Authorization") String authorizationHeaderValue) {
+    public Product addProduct(final Product productData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // adding products is only possible for logged-in admin users
         try {
             LOGGER.info("received data about a new product with Authorization header " + authorizationHeaderValue +
@@ -89,7 +89,7 @@ public class FrontendService {
 
     @POST
     @Path("checkout")
-    public void checkout(Cart cart, @HeaderParam("Authorization") String authorizationHeaderValue) {
+    public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // adding products is only possible for logged-in users
         try {
             LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue +
@@ -103,7 +103,7 @@ public class FrontendService {
     @Path("login")
     @Consumes({"application/json"})
     @Produces({"application/json"})
-    public LoginResultData loginUser(LoginPostData loginPostData) throws ApiException {
+    public LoginResultData loginUser(final LoginPostData loginPostData) throws ApiException {
         ApiClient apiClient = new ApiClient();
         apiClient.setBasePath("http://localhost:8081");
 

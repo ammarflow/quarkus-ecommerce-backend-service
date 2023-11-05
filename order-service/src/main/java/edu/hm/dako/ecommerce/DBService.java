@@ -13,18 +13,18 @@ public class DBService {
     @Inject
     EntityManager em;
 
-    public TestEntity createEntity(String entityDescription) {
+    public TestEntity createEntity(final String entityDescription) {
         TestEntity gift = new TestEntity();
         gift.setName(entityDescription);
         em.persist(gift);
         return gift;
     }
 
-    public TestEntity getEntity(Long id) {
+    public TestEntity getEntity(final Long id) {
         return em.find(TestEntity.class, id);
     }
 
-    public void removeEntity(TestEntity entity) {
+    public void removeEntity(final TestEntity entity) {
         em.remove(entity);
     }
 

@@ -1,14 +1,10 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.ApiClient;
 import edu.hm.dako.OrderServiceApi;
-import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.model.HelloWorldData;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.core.SecurityContext;
 
-import java.util.List;
 import java.util.logging.Logger;
 
 @Transactional
@@ -19,7 +15,7 @@ public class OrderService implements OrderServiceApi {
     private DBService dbService;
 
     @Override
-    public HelloWorldData helloWorld(String firstName, String lastName, String authorizationHeaderValue) {
+    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
 
         // TODO implement services
@@ -37,7 +33,7 @@ public class OrderService implements OrderServiceApi {
         return helloWorldData;
     }
 
-    private void handlePersistenceIfRequired(HelloWorldData helloWorldData) {
+    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
         TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
                 + helloWorldData.getLastName());
 
@@ -49,11 +45,12 @@ public class OrderService implements OrderServiceApi {
         // getting a specific entity dbService.getEntity(2l);
     }
 
-    private void validateToken(String authorizationHeaderValue) {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath("http://localhost:8081");
+    private void validateToken(final String authorizationHeaderValue) {
+        /**ApiClient apiClient = new ApiClient();
+         apiClient.setBasePath("http://localhost:8081");
 
-        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
+         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);**/
+        LOGGER.info("Need to validate token " + authorizationHeaderValue);
         // extract token fromauthorizationHeaderValue
         //authenticationServiceApi.validate(token); -- once possible
     }

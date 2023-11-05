@@ -23,7 +23,7 @@ public class KafkaMessageConsumer {
     private ObjectMapper objectMapper;
 
     @Incoming("orders")
-    public CompletionStage<Void> process(Message<String> messageData) throws JsonProcessingException {
+    public CompletionStage<Void> process(final Message<String> messageData) throws JsonProcessingException {
         IncomingCloudEventMetadata<String> cloudEventMetadata = messageData.getMetadata(IncomingCloudEventMetadata.class)
                 .orElseThrow(() -> new IllegalArgumentException("Expected a Cloud Event"));
 

@@ -26,7 +26,7 @@ public class Product {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(final String id) {
         this.id = id;
     }
 
@@ -34,7 +34,7 @@ public class Product {
         return name;
     }
 
-    public void setName(String name) {
+    public void setName(final String name) {
         this.name = name;
     }
 
@@ -42,7 +42,7 @@ public class Product {
         return stock;
     }
 
-    public void setStock(int stock) {
+    public void setStock(final int stock) {
         this.stock = stock;
     }
 
@@ -50,7 +50,7 @@ public class Product {
         return price;
     }
 
-    public void setPrice(double price) {
+    public void setPrice(final double price) {
         this.price = price;
     }
 
@@ -58,7 +58,7 @@ public class Product {
         return shortDesc;
     }
 
-    public void setShortDesc(String shortDesc) {
+    public void setShortDesc(final String shortDesc) {
         this.shortDesc = shortDesc;
     }
 
@@ -66,7 +66,7 @@ public class Product {
         return description;
     }
 
-    public void setDescription(String description) {
+    public void setDescription(final String description) {
         this.description = description;
     }
 }

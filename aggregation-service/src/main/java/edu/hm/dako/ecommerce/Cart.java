@@ -7,4 +7,12 @@ import java.util.List;
 public class Cart {
     @JsonProperty("cartItems")
     private List<CartItem> cartItems;
+
+    public List<CartItem> getCartItems() {
+        return cartItems;
+    }
+
+    public void setCartItems(final List<CartItem> cartItems) {
+        this.cartItems = cartItems;
+    }
 }

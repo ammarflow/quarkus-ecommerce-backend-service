@@ -22,7 +22,7 @@ public class KafkaService {
     @Inject
     private ObjectMapper objectMapper;
 
-    public void publishCloudEvent(HelloWorldData helloWorldData) throws JsonProcessingException {
+    public void publishCloudEvent(final HelloWorldData helloWorldData) throws JsonProcessingException {
         OutgoingCloudEventMetadata<Object> cloudEventMetadata = OutgoingCloudEventMetadata.builder()
                 .withType("orders")
                 .withSource(URI.create("http://localhost:8083"))

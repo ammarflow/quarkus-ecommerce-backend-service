@@ -1,9 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import edu.hm.dako.ApiClient;
 import edu.hm.dako.CheckoutServiceApi;
-import edu.hm.dako.authentication.AuthenticationServiceApi;
 import edu.hm.dako.model.HelloWorldData;
 import jakarta.inject.Inject;
 
@@ -18,7 +16,7 @@ public class CheckoutService implements CheckoutServiceApi {
     private KafkaService kafkaService;
 
     @Override
-    public HelloWorldData helloWorld(String firstName, String lastName, String authorizationHeaderValue) {
+    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
 
         // TODO implement services
@@ -34,16 +32,18 @@ public class CheckoutService implements CheckoutServiceApi {
         return helloWorldData;
     }
 
-    private void validateToken(String authorizationHeaderValue) {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath("http://localhost:8081");
+    private void validateToken(final String authorizationHeaderValue) {
+        /**ApiClient apiClient = new ApiClient();
+         apiClient.setBasePath("http://localhost:8081");
 
-        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
+         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);**/
+
+        LOGGER.info("Need to validate token " + authorizationHeaderValue);
         // extract token fromauthorizationHeaderValue
         //authenticationServiceApi.validate(token); -- once possible
     }
 
-    private void sendMessage(HelloWorldData helloWorldData) {
+    private void sendMessage(final HelloWorldData helloWorldData) {
         try {
             kafkaService.publishCloudEvent(helloWorldData);
         } catch (JsonProcessingException e) {

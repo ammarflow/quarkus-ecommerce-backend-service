@@ -47,7 +47,7 @@ public class TestDataUtil {
         return order;
     }
 
-    private static double calculateTotal(List<OrderItem> items) {
+    private static double calculateTotal(final List<OrderItem> items) {
         double total = 0.0;
 
         for (OrderItem item : items) {

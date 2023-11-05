@@ -4,12 +4,17 @@ import edu.hm.dako.AuthenticationServiceApi;
 import edu.hm.dako.model.LoginPostData;
 import edu.hm.dako.model.LoginResultData;
 import edu.hm.dako.model.UserData;
+import io.quarkus.security.UnauthorizedException;
 import io.smallrye.jwt.build.Jwt;
+
+import java.util.logging.Logger;
 
 public class AuthenticationService implements AuthenticationServiceApi {
 
+    private static final Logger LOGGER = Logger.getLogger(AuthenticationService.class.getName());
+
     @Override
-    public LoginResultData login(LoginPostData loginPostData, String authorizationHeaderValue /** not used **/) {
+    public LoginResultData login(final LoginPostData loginPostData, final String authorizationHeaderValue /** not used **/) {
 
         if (checkIfLoginDataIsValid(loginPostData)) {
             LoginResultData loginResultData = new LoginResultData();
@@ -30,11 +35,12 @@ public class AuthenticationService implements AuthenticationServiceApi {
             loginResultData.setUser(userData);
             return loginResultData;
         } else {
-            throw new RuntimeException("Unauthenticated");
+            throw new UnauthorizedException("Unauthenticated");
         }
     }
 
-    private boolean checkIfLoginDataIsValid(LoginPostData loginPostData) {
+    private boolean checkIfLoginDataIsValid(final LoginPostData loginPostData) {
+        LOGGER.info("Need to check if login data is valid " + loginPostData);
         return true; //TODO implement validation
     }
 

@@ -22,7 +22,7 @@ public class Order {
         return orderId;
     }
 
-    public void setOrderId(long orderId) {
+    public void setOrderId(final long orderId) {
         this.orderId = orderId;
     }
 
@@ -30,7 +30,7 @@ public class Order {
         return userId;
     }
 
-    public void setUserId(long userId) {
+    public void setUserId(final long userId) {
         this.userId = userId;
     }
 
@@ -38,7 +38,7 @@ public class Order {
         return totalPrice;
     }
 
-    public void setTotalPrice(double totalPrice) {
+    public void setTotalPrice(final double totalPrice) {
         this.totalPrice = totalPrice;
     }
 
@@ -46,7 +46,7 @@ public class Order {
         return items;
     }
 
-    public void setItems(List<OrderItem> items) {
+    public void setItems(final List<OrderItem> items) {
         this.items = items;
     }
 }
