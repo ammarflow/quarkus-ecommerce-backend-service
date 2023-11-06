@@ -34,7 +34,7 @@ export default class App extends Component {
     }
 
     const products = await axios.get('http://localhost:3001/products');
-    const orders = await axios.get('http://localhost:3001/orders');
+    const orders = user ? await axios.get('http://localhost:3001/orders') : {};
 
     this.setState({ user,  products: products.data, cart,  orders: orders.data });
   }

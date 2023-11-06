@@ -15,6 +15,8 @@ import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +36,9 @@ public class FrontendService {
     @Produces({"application/json"})
     public List<Order> getOrders(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         LOGGER.info("Received getOrders Call with Authorization header " + authorizationHeaderValue);
-        // TODO fetching orders is only possible for logged-in users
+        // fetching orders is only possible for logged-in users
+        validateToken(authorizationHeaderValue);
+
         // TODO replace testOrders with real orders
         List<Order> orders = new ArrayList<>();
 
@@ -49,6 +53,7 @@ public class FrontendService {
     @Path("orders")
     public void cancelOrder(final Order orderData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // cancelling orders is only possible for logged-in users
+        validateToken(authorizationHeaderValue);
         try {
             LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue +
                     ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
@@ -77,6 +82,8 @@ public class FrontendService {
     @Path("products")
     public Product addProduct(final Product productData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // adding products is only possible for logged-in admin users
+        // TODO validate admin rights
+        validateToken(authorizationHeaderValue);
         try {
             LOGGER.info("received data about a new product with Authorization header " + authorizationHeaderValue +
                     ", needs to be forwarded to product service: " + objectMapper.writeValueAsString(productData));
@@ -91,6 +98,7 @@ public class FrontendService {
     @Path("checkout")
     public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // adding products is only possible for logged-in users
+        validateToken(authorizationHeaderValue);
         try {
             LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue +
                     ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
@@ -109,5 +117,15 @@ public class FrontendService {
 
         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
         return authenticationServiceApi.login(loginPostData);
+    }
+
+    private void validateToken(final String authorizationHeaderValue) {
+        if (authorizationHeaderValue == null) {
+            // return HTTP Status Code 401 Unauthorized
+            throw new WebApplicationException(Response.status(401).build());
+        } else {
+            LOGGER.info("Forwarding the authorizationHeader to Authentication Service for Validation");
+            // TODO validate Token with Authentication Service
+        }
     }
 }
