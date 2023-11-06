@@ -11,7 +11,7 @@ DEV:
   artifacts:
     when: always
     paths:
-      - target/site/
+      - "*/target/site/"
     expire_in: 6 mos
     reports:
-      junit: target/site/index.xml
+      junit: "*/target/site/index.xml"
