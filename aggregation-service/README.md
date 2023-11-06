@@ -6,13 +6,13 @@ This service aggregates the data from the various services for the frontend.
 
 The aggregation-service needs the  [authentication-service](../authentication-service/README.md) to run.
 
-# Building the aggregation service
+# Building the aggregation service (from root folder)
 
-    mvn clean verify
+    mvnw -f ./aggregation-service/pom.xml clean verify
 
-# Starting the aggregation service
+# Starting the aggregation service (from root folder)
 
-    mvn quarkus:dev
+    mvnw -f ./aggregation-service/pom.xml quarkus:dev
 
 
 

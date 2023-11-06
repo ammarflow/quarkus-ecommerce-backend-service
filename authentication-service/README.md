@@ -2,13 +2,13 @@
 
 This service authenticates the users and validates JWT tokens
 
-# Building the service
+# Building the service (from root folder)
 
-    mvn clean verify
+    mvnw -f ./authentication-service/pom.xml clean verify
 
-# Starting the service
+# Starting the service (from root folder)
 
-    mvn quarkus:dev
+    mvnw -f ./authentication-service/pom.xml quarkus:dev
 
 
 

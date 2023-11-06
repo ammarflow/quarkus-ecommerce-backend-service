@@ -7,7 +7,7 @@ DEV:
   stage: build
   tags: [ dako ]
   script:
-    - 'mvnw clean verify checkstyle:check pmd:check spotbugs:check site'
+    - './mvnw clean verify checkstyle:check pmd:check spotbugs:check site'
   artifacts:
     when: always
     paths:

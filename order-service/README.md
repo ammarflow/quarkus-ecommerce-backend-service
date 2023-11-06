@@ -4,18 +4,18 @@ This service receives the order of the user from the checkout service via messin
 confirmes the product reservation data in the product service and
 provides a list of historical orders to the frontend.
 
-# Building the service
+# Building the service (from root folder)
 
-    mvn clean verify
+    mvnw -f ./order-service/pom.xml clean verify
 
 # Starting the required services
 
 Please make sure that you have started the Kafka server using docker compose as outlined in the [README.md](../README.md)
 before you start the order service.
 
-# Starting the service
+# Starting the service (from root folder)
 
-    mvn quarkus:dev
+    mvnw -f ./order-service/pom.xml quarkus:dev
 
 # Persisting data
 

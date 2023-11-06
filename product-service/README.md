@@ -3,13 +3,13 @@
 This service provides product data for the frontend and is called by the checkout service to reduce the stock of the 
 products.
 
-# Building the service
+# Building the service (from root folder)
 
-    mvn clean verify
+    mvnw -f ./product-service/pom.xml clean verify
 
-# Starting the service
+# Starting the service (from root folder)
 
-    mvn quarkus:dev
+    mvnw -f ./product-service/pom.xml quarkus:dev
 
 
 # Persisting data
