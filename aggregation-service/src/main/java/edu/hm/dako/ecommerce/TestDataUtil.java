@@ -2,6 +2,7 @@ package edu.hm.dako.ecommerce;
 
 import org.apache.commons.lang3.RandomStringUtils;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -25,7 +26,9 @@ public class TestDataUtil {
         orderItem1.setProductId(RandomStringUtils.randomAlphanumeric(10));
         orderItem1.setName("shoes");
         orderItem1.setQuantity(javaRandom.nextInt(50));
-        orderItem1.setPrice(javaRandom.nextDouble() * 100.00);
+        // Preis gerundet auf 2 Nachkommastellen
+        orderItem1.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+                setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         orderItem1.setShortDesc("ABC");
         orderItem1.setDescription("ABC DEF GHI ...");
 
@@ -35,7 +38,9 @@ public class TestDataUtil {
         orderItem2.setProductId(RandomStringUtils.randomAlphanumeric(10));
         orderItem2.setName("bags");
         orderItem2.setQuantity(javaRandom.nextInt(50));
-        orderItem2.setPrice(javaRandom.nextDouble() * 100.00);
+        // Preis gerundet auf 2 Nachkommastellen
+        orderItem2.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+                setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         orderItem2.setShortDesc("Nulla facilisi.");
         orderItem2.setDescription("Cras sagittis. Praesent nec nisl a purus blandit viverra. ");
 
@@ -63,7 +68,9 @@ public class TestDataUtil {
         Random javaRandom = new Random();
         product.setName("Product Name " + javaRandom.nextInt());
         product.setStock(javaRandom.nextInt(5000));
-        product.setPrice(javaRandom.nextDouble() * 100.00);
+        // Preis gerundet auf 2 Nachkommastellen
+        product.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+                setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         product.setShortDesc("Nulla facilisi.");
         product.setDescription("Cras sagittis. Praesent nec nisl a purus blandit viverra. ");
         return product;
