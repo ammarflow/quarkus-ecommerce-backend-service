@@ -40,6 +40,16 @@ it is necessary to use the mvnw (Linux/MacOS) or mvnw.cmd (Windows) scripts prov
 Therefore, all commands in the README.md files of the individual projects are specified relative to the root folder
 using those mvnw scripts.
 
+Damit der Maven-Wrapper funktioniert, muss die Umgebungsvariable JAVA_HOME gesetzt sein. Dies können Sie direkt vor der Ausführung auf der Kommandozeile machen, Windows:
+
+        set JAVA_HOME=<JDK17-Directory> 
+        (e.g. set JAVA_HOME=C:\dako\jdk-17.0.9+9)
+
+Linux / MacOS:
+
+        export JAVA_HOME=<JDK17-Directory>
+        (e.g. export JAVA_HOME=/dako/jdk-17.0.9+9)
+
 # Linting of the Open API Specifications
 
 In order to interact between the synchronous REST-based services, the interfaces definitions are described using Open
