@@ -27,7 +27,7 @@ public class TestDataUtil {
         orderItem1.setName("shoes");
         orderItem1.setQuantity(javaRandom.nextInt(50));
         // Preis gerundet auf 2 Nachkommastellen
-        orderItem1.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+        orderItem1.setPrice(BigDecimal.valueOf(javaRandom.nextDouble() * 100.00).
                 setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         orderItem1.setShortDesc("ABC");
         orderItem1.setDescription("ABC DEF GHI ...");
@@ -39,7 +39,7 @@ public class TestDataUtil {
         orderItem2.setName("bags");
         orderItem2.setQuantity(javaRandom.nextInt(50));
         // Preis gerundet auf 2 Nachkommastellen
-        orderItem2.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+        orderItem2.setPrice(BigDecimal.valueOf(javaRandom.nextDouble() * 100.00).
                 setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         orderItem2.setShortDesc("Nulla facilisi.");
         orderItem2.setDescription("Cras sagittis. Praesent nec nisl a purus blandit viverra. ");
@@ -48,7 +48,7 @@ public class TestDataUtil {
 
         order.setItems(orderItems);
 
-        order.setTotalPrice(new BigDecimal(calculateTotal(order.getItems())).
+        order.setTotalPrice(BigDecimal.valueOf(calculateTotal(order.getItems())).
                 setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         return order;
     }
@@ -70,7 +70,7 @@ public class TestDataUtil {
         product.setName("Product Name " + javaRandom.nextInt());
         product.setStock(javaRandom.nextInt(5000));
         // Preis gerundet auf 2 Nachkommastellen
-        product.setPrice(new BigDecimal(javaRandom.nextDouble() * 100.00).
+        product.setPrice(BigDecimal.valueOf(javaRandom.nextDouble() * 100.00).
                 setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         product.setShortDesc("Nulla facilisi.");
         product.setDescription("Cras sagittis. Praesent nec nisl a purus blandit viverra. ");
