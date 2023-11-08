@@ -2507,3 +2507,8 @@
 /.idea/uiDesigner.xml
 /.idea/
 /target/
+/aggregation-service/aggregation-service.iml
+/authentication-service/authentication-service.iml
+/checkout-service/checkout-service.iml
+/order-service/order-service.iml
+/product-service/product-service.iml
