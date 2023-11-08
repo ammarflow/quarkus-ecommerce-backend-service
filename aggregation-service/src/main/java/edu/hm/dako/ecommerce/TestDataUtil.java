@@ -48,7 +48,8 @@ public class TestDataUtil {
 
         order.setItems(orderItems);
 
-        order.setTotalPrice(calculateTotal(order.getItems()));
+        order.setTotalPrice(new BigDecimal(calculateTotal(order.getItems())).
+                setScale(2, BigDecimal.ROUND_HALF_UP).doubleValue());
         return order;
     }
 
