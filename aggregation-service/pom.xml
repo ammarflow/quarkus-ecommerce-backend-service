@@ -32,6 +32,10 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-jwt-build</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
@@ -65,7 +69,9 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/authentication-service/src/main/resources/authentication-openapi.yaml</inputSpec>
+                            <inputSpec>
+                                ${project.parent.basedir}/authentication-service/src/main/resources/authentication-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -92,7 +98,9 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/checkout-service/src/main/resources/checkout-openapi.yaml</inputSpec>
+                            <inputSpec>
+                                ${project.parent.basedir}/checkout-service/src/main/resources/checkout-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -119,7 +127,8 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/order-service/src/main/resources/order-openapi.yaml</inputSpec>
+                            <inputSpec>${project.parent.basedir}/order-service/src/main/resources/order-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -146,7 +155,9 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/product-service/src/main/resources/product-openapi.yaml</inputSpec>
+                            <inputSpec>
+                                ${project.parent.basedir}/product-service/src/main/resources/product-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>

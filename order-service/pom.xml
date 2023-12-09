@@ -15,7 +15,7 @@
         <!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-smallrye-jwt</artifactId>
+            <artifactId>quarkus-smallrye-jwt-build</artifactId>
         </dependency>
         <dependency>
             <groupId>io.swagger</groupId>
