@@ -114,6 +114,9 @@ public class FrontendService {
     public LoginResultData loginUser(final LoginPostData loginPostData) throws ApiException {
         ApiClient apiClient = new ApiClient();
         apiClient.setBasePath("http://localhost:8081");
+        // apiClient.addDefaultHeader("Authorization", "Bearer ...."); for other services you can forward the
+        // Authorization header using apiClient.addDefaultHeader  without the need to define it in the yaml for each
+        // operation
 
         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
         return authenticationServiceApi.login(loginPostData);
