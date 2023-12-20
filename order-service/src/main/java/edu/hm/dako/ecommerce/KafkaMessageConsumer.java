@@ -3,17 +3,19 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.checkout.model.HelloWorldData;
+import io.smallrye.reactive.messaging.annotations.Blocking;
 import io.smallrye.reactive.messaging.ce.IncomingCloudEventMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
 
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+@Transactional
 @ApplicationScoped
 public class KafkaMessageConsumer {
 
@@ -22,6 +24,10 @@ public class KafkaMessageConsumer {
     @Inject
     private ObjectMapper objectMapper;
 
+    @Inject
+    private DBService dbService;
+
+    @Blocking
     @Incoming("orders")
     public CompletionStage<Void> process(final Message<String> messageData) throws JsonProcessingException {
         IncomingCloudEventMetadata<String> cloudEventMetadata = messageData.getMetadata(IncomingCloudEventMetadata.class)
@@ -38,6 +44,9 @@ public class KafkaMessageConsumer {
 
         LOGGER.info("Successfully parsed data received from Checkout " + checkoutHelloWorldData);
 
-        return CompletableFuture.completedFuture(null);
+        // Create Entity if DB Persistence should be used
+        dbService.createEntity(cloudEventMetadata.getData());
+
+        return messageData.ack();
     }
 }
