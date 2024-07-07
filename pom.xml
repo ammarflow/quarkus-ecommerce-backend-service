@@ -127,7 +127,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.7.3.0</version>
+                <version>4.8.2.0</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
@@ -137,7 +137,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
-                <version>3.3.0</version>
+                <version>3.3.1</version>
                 <configuration>
                     <sourceDirectories>${project.build.sourceDirectory}</sourceDirectories>
                     <configLocation>etc/checkstyle-configuration.xml</configLocation>
@@ -178,7 +178,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
-                <version>3.3.0</version>
+                <version>3.3.1</version>
                 <configuration>
                     <sourceDirectories>${project.build.sourceDirectory}</sourceDirectories>
                     <configLocation>etc/checkstyle-configuration.xml</configLocation>
@@ -200,7 +200,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
-                <version>3.19.0</version>
+                <version>3.21.2</version>
                 <configuration>
                     <compileSourceRoots>${project.build.sourceDirectory}</compileSourceRoots>
                     <rulesets>
@@ -211,7 +211,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.7.3.0</version>
+                <version>4.8.2.0</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
