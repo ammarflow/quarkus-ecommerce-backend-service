@@ -49,6 +49,10 @@
             <groupId>org.openapitools</groupId>
             <artifactId>jackson-databind-nullable</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
     </dependencies>
 
 
@@ -133,7 +137,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <modelPackage>${openapi.generator.api.package}.authentication.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}.authentication</apiPackage>
-                            <library>resteasy</library>
+                            <library>apache-httpclient</library>
                             <configOptions>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>

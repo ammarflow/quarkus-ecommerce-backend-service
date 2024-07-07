@@ -19,7 +19,6 @@
     "@babel/plugin-proposal-private-property-in-object": "7.21.11"
   },
   "scripts": {
-    "start": "react-scripts start",
     "start-local": "ng serve --proxy-config proxy-local.conf.json",
     "build": "react-scripts build",
     "test": "react-scripts test",

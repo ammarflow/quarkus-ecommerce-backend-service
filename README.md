@@ -2,8 +2,7 @@
 
 This distributed e-commerce system consists of the following main components:
 
-- A [frontend](frontend/README.md) that is used as the interface for the end user (http://localhost:3000 - the service
-  also opens port 8080 but it is not used)
+- A [frontend](frontend/README.md) that is used as the interface for the end user (http://localhost:8080)
 - An [aggregation-service](aggregation-service/README.md) that that aggregates data from the various services for the
   frontend (http://localhost:3001)
 - An [authentication-service](authentication-service/README.md) that is used to authenticate and authorize
@@ -42,13 +41,13 @@ using those mvnw scripts.
 
 Damit der Maven-Wrapper funktioniert, muss die Umgebungsvariable JAVA_HOME gesetzt sein. Dies können Sie direkt vor der Ausführung auf der Kommandozeile machen, Windows:
 
-        set JAVA_HOME=<JDK17-Directory> 
-        (e.g. set JAVA_HOME=C:\dako\jdk-17.0.9+9)
+        set JAVA_HOME=<JDK21-Directory> 
+        (e.g. set JAVA_HOME=C:\dako\jdk-21.0.9+9)
 
 Linux / MacOS:
 
-        export JAVA_HOME=<JDK17-Directory>
-        (e.g. export JAVA_HOME=/dako/jdk-17.0.9+9)
+        export JAVA_HOME=<JDK21-Directory>
+        (e.g. export JAVA_HOME=/dako/jdk-21.0.9+9)
 
 # Linting of the Open API Specifications
 
