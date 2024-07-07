@@ -1,17 +1,22 @@
-stages:
-  - build
-
-image: mirror.gcr.io/library/maven:3.9.8-eclipse-temurin-21
-
-DEV:
+build:
+  image: mirror.gcr.io/library/maven:3.9.8-eclipse-temurin-21
   stage: build
   tags: [ dako ]
   script:
-    - './mvnw clean verify checkstyle:check pmd:check spotbugs:check site'
+    - './mvnw -e -V --color always -ntp clean verify site checkstyle:check pmd:check spotbugs:check'
   artifacts:
     when: always
     paths:
-      - "*/target/site/"
+      - "*/target/"
     expire_in: 6 mos
-    reports:
-      junit: "*/target/site/index.xml"
+test:
+  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/uhafner/autograding-gitlab-action:1.12.0
+  stage: test
+  tags: [ dako ]
+  script:
+    - java -cp @/app/jib-classpath-file edu.hm.hafner.grading.gitlab.GitLabAutoGradingRunner
+  artifacts:
+    when: always
+    paths:
+      - target/site/
+    expire_in: 6 mos
