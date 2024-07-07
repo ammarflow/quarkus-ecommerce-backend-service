@@ -24,9 +24,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @Path("/")
-public class FrontendService {
+public class AggregationService {
 
-    private static final Logger LOGGER = Logger.getLogger(FrontendService.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(AggregationService.class.getName());
 
     @Inject
     private ObjectMapper objectMapper;
