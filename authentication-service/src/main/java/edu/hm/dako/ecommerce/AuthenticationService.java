@@ -6,15 +6,23 @@ import edu.hm.dako.model.LoginResultData;
 import edu.hm.dako.model.UserData;
 import io.quarkus.security.UnauthorizedException;
 import io.smallrye.jwt.build.Jwt;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 
 import java.util.logging.Logger;
 
+/**
+ * This class implements the REST endpoints described in the
+ * src/main/resources/authentication-openapi.yaml Open API specification.
+ */
+@ApplicationScoped
+@Transactional
 public class AuthenticationService implements AuthenticationServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(AuthenticationService.class.getName());
 
     @Override
-    public LoginResultData login(final LoginPostData loginPostData, final String authorizationHeaderValue /** not used **/) {
+    public LoginResultData login(final LoginPostData loginPostData, final String authorizationHeaderValue /* not used */) {
 
         if (checkIfLoginDataIsValid(loginPostData)) {
             LoginResultData loginResultData = new LoginResultData();

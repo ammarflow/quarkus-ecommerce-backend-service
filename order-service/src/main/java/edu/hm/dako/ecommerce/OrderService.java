@@ -2,11 +2,17 @@ package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.OrderServiceApi;
 import edu.hm.dako.model.HelloWorldData;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import java.util.logging.Logger;
 
+/**
+ * This class implements the REST endpoints described in the
+ * src/main/resources/order-openapi.yaml Open API specification.
+ */
+@ApplicationScoped
 @Transactional
 public class OrderService implements OrderServiceApi {
     private static final Logger LOGGER = Logger.getLogger(OrderService.class.getName());
@@ -46,10 +52,9 @@ public class OrderService implements OrderServiceApi {
     }
 
     private void validateToken(final String authorizationHeaderValue) {
-        /**ApiClient apiClient = new ApiClient();
-         apiClient.setBasePath("http://localhost:8081");
-
-         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);**/
+        // ApiClient apiClient = new ApiClient();
+        // apiClient.setBasePath("http://localhost:8081");
+        // AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
         LOGGER.info("Need to validate token " + authorizationHeaderValue);
         // extract token fromauthorizationHeaderValue
         //authenticationServiceApi.validate(token); -- once possible

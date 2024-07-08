@@ -15,6 +15,9 @@ import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * This class consumes messages from a Kafka message broker.
+ */
 @Transactional
 @ApplicationScoped
 public class KafkaMessageConsumer {
@@ -27,9 +30,17 @@ public class KafkaMessageConsumer {
     @Inject
     private DBService dbService;
 
+    /**
+     * This method is called whenever a new message is available in the Kafka message broker.
+     *
+     * @param messageData - the message data that was received from the Kafka message broker.
+     * @return - Void (no return value)
+     * @throws JsonProcessingException - in case the data could not be parsed.
+     */
     @Blocking
     @Incoming("orders")
     public CompletionStage<Void> process(final Message<String> messageData) throws JsonProcessingException {
+        // get cloud-event data from message data
         IncomingCloudEventMetadata<String> cloudEventMetadata = messageData.getMetadata(IncomingCloudEventMetadata.class)
                 .orElseThrow(() -> new IllegalArgumentException("Expected a Cloud Event"));
 
@@ -40,6 +51,7 @@ public class KafkaMessageConsumer {
                 cloudEventMetadata.getSubject().orElse("no subject"),
                 cloudEventMetadata.getData()));
 
+        // parse data object from cloud event - necessary if MDA is used, not when EDA is used
         HelloWorldData checkoutHelloWorldData = objectMapper.readValue(cloudEventMetadata.getData(), HelloWorldData.class);
 
         LOGGER.info("Successfully parsed data received from Checkout " + checkoutHelloWorldData);

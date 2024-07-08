@@ -2,11 +2,17 @@ package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.ProductServiceApi;
 import edu.hm.dako.model.HelloWorldData;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import java.util.logging.Logger;
 
+/**
+ * This class implements the REST endpoints described in the
+ * src/main/resources/product-openapi.yaml Open API specification.
+ */
+@ApplicationScoped
 @Transactional
 public class ProductService implements ProductServiceApi {
 
