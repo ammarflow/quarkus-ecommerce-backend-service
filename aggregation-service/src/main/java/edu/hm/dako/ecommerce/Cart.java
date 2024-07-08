@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
+/**
+ * Represents the shopping cart of the user.
+ */
 public class Cart {
     @JsonProperty("cartItems")
     private List<CartItem> cartItems;

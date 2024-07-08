@@ -2,6 +2,9 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Represents a single product entry in the shopping cart of the user.
+ */
 public class CartItem {
 
     @JsonProperty("id")

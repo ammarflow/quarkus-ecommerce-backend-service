@@ -23,6 +23,10 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * This service is the only service used by the frontend and needs to forward requests to the other service
+ * of the online shop.
+ */
 @Path("/")
 public class AggregationService {
 
@@ -31,9 +35,15 @@ public class AggregationService {
     @Inject
     private ObjectMapper objectMapper;
 
+    /**
+     * Returns the orders of the user identified by the JWT token.
+     *
+     * @param authorizationHeaderValue - the JWT token
+     * @return - the orders of the users.
+     */
     @GET
     @Path("orders")
-    @Produces({"application/json"})
+    @Produces("application/json")
     public List<Order> getOrders(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         LOGGER.info("Received getOrders Call with Authorization header " + authorizationHeaderValue);
         // fetching orders is only possible for logged-in users
@@ -49,19 +59,30 @@ public class AggregationService {
         return orders;
     }
 
+    /**
+     * Cancels the order provided as a request parameter for the user identified by the JWT token.
+     *
+     * @param orderData                - the order that should be cancelled.
+     * @param authorizationHeaderValue - the JWT token
+     */
     @DELETE
     @Path("orders")
     public void cancelOrder(final Order orderData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // cancelling orders is only possible for logged-in users
         validateToken(authorizationHeaderValue);
         try {
-            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue +
-                    ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
+            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue
+                    + ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not unmarshall order Data " + orderData);
         }
     }
 
+    /**
+     * Returns the products offered by the online shop.
+     *
+     * @return - a list of products.
+     */
     @GET
     @Path("products")
     public List<Product> getProducts() {
@@ -78,6 +99,13 @@ public class AggregationService {
         return products;
     }
 
+    /**
+     * Adds a new product to the online shop.
+     *
+     * @param productData              - the product that should be added.
+     * @param authorizationHeaderValue - the JWT token of the user.
+     * @return - the product that has been added.
+     */
     @POST
     @Path("products")
     public Product addProduct(final Product productData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
@@ -85,8 +113,8 @@ public class AggregationService {
         // TODO validate admin rights
         validateToken(authorizationHeaderValue);
         try {
-            LOGGER.info("received data about a new product with Authorization header " + authorizationHeaderValue +
-                    ", needs to be forwarded to product service: " + objectMapper.writeValueAsString(productData));
+            LOGGER.info("received data about a new product with Authorization header " + authorizationHeaderValue
+                    + ", needs to be forwarded to product service: " + objectMapper.writeValueAsString(productData));
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not unmarshall product Data " + productData);
         }
@@ -94,23 +122,36 @@ public class AggregationService {
         return null;
     }
 
+    /**
+     * Checkout the shopping cart for the user identified by the JWT token.
+     *
+     * @param cart                     - the shopping cart with the list of products.
+     * @param authorizationHeaderValue - the JWT token of the user.
+     */
     @POST
     @Path("checkout")
     public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         // adding products is only possible for logged-in users
         validateToken(authorizationHeaderValue);
         try {
-            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue +
-                    ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
+            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
+                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not unmarshall cart Data " + cart);
         }
     }
 
+    /**
+     * Login method for the frontend.
+     *
+     * @param loginPostData - the user credentials.
+     * @return - a LoginResultData object including a JWT token and other data about the user
+     * @throws ApiException - in case the authentication service could not be reached.
+     */
     @POST
     @Path("login")
-    @Consumes({"application/json"})
-    @Produces({"application/json"})
+    @Consumes("application/json")
+    @Produces("application/json")
     public LoginResultData loginUser(final LoginPostData loginPostData) throws ApiException {
         ApiClient apiClient = new ApiClient();
         apiClient.setBasePath("http://localhost:8081");
@@ -122,6 +163,11 @@ public class AggregationService {
         return authenticationServiceApi.login(loginPostData);
     }
 
+    /**
+     * Validates the token.
+     *
+     * @param authorizationHeaderValue - the JWT token that needs to be validated.
+     */
     private void validateToken(final String authorizationHeaderValue) {
         if (authorizationHeaderValue == null) {
             // return HTTP Status Code 401 Unauthorized
