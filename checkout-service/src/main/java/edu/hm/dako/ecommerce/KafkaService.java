@@ -12,16 +12,30 @@ import org.eclipse.microprofile.reactive.messaging.Message;
 
 import java.net.URI;
 
+/**
+ * This class is responsible for sending messages to the orders event channel in kafka.
+ */
 @ApplicationScoped
 public class KafkaService {
 
+    /**
+     * An emitter to publish messages to the orders event channel.
+     */
     @Inject
     @Channel("orders")
-    Emitter<String> emitter;
+    private Emitter<String> emitter;
 
+    /**
+     * An objectMapper to translate Java objects to JSON messages.
+     */
     @Inject
     private ObjectMapper objectMapper;
 
+    /**
+     * This method publishes a cloud event containing the provided data to the orders event channel.
+     *
+     * @param helloWorldData The data that should be published to the orders channel
+     */
     public void publishCloudEvent(final HelloWorldData helloWorldData) throws JsonProcessingException {
         OutgoingCloudEventMetadata<Object> cloudEventMetadata = OutgoingCloudEventMetadata.builder()
                 .withType("orders")

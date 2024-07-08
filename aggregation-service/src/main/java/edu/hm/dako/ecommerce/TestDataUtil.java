@@ -13,6 +13,12 @@ import java.util.Random;
  * this class can be deleted.
  */
 public class TestDataUtil {
+
+    /**
+     * Generates a simple test order as long as the order service is not ready.
+     *
+     * @return - a test order instance.
+     */
     public static Order generateTestOrder() {
         Order order = new Order();
         // to generate random values
@@ -63,6 +69,11 @@ public class TestDataUtil {
         return total;
     }
 
+    /**
+     * Generates a Test product as long as the product service is not ready.
+     *
+     * @return - a test product.
+     */
     public static Product generateTestProduct() {
         Product product = new Product();
         product.setId(RandomStringUtils.randomAlphanumeric(10));

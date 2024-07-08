@@ -7,10 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+/**
+ * This class can be used to calculate hash values for passwords.
+ */
 public class HashUtil {
 
     /**
-     * This method returns a SHA-512 hash for the provided password
+     * This method returns a SHA-512 hash for the provided password.
      *
      * @param password - the actual password
      * @return - the SHA-512 hash for the password

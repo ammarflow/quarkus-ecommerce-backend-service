@@ -3,11 +3,19 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.model.HelloWorldData;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * This class implements the REST endpoints described in the
+ * src/main/resources/checkout-openapi.yaml Open API specification.
+ */
+@ApplicationScoped
+@Transactional
 public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
@@ -33,10 +41,9 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     private void validateToken(final String authorizationHeaderValue) {
-        /**ApiClient apiClient = new ApiClient();
-         apiClient.setBasePath("http://localhost:8081");
-
-         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);**/
+        // ApiClient apiClient = new ApiClient();
+        // apiClient.setBasePath("http://localhost:8081");
+        // AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
 
         LOGGER.info("Need to validate token " + authorizationHeaderValue);
         // extract token fromauthorizationHeaderValue

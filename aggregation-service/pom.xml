@@ -17,14 +17,6 @@
             <artifactId>quarkus-resteasy-jackson</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-rest-client</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jboss.resteasy</groupId>
-            <artifactId>resteasy-multipart-provider</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.openapitools</groupId>
             <artifactId>jackson-databind-nullable</artifactId>
         </dependency>
@@ -35,6 +27,10 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-jwt-build</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
         </dependency>
     </dependencies>
 
@@ -83,7 +79,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <modelPackage>${openapi.generator.api.package}.authentication.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}.authentication</apiPackage>
-                            <library>resteasy</library>
+                            <library>apache-httpclient</library>
                             <configOptions>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>
@@ -112,7 +108,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <modelPackage>${openapi.generator.api.package}.checkout.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}.checkout</apiPackage>
-                            <library>resteasy</library>
+                            <library>apache-httpclient</library>
                             <configOptions>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>
@@ -140,7 +136,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <modelPackage>${openapi.generator.api.package}.order.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}.order</apiPackage>
-                            <library>resteasy</library>
+                            <library>apache-httpclient</library>
                             <configOptions>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>
@@ -169,7 +165,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <modelPackage>${openapi.generator.api.package}.product.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}.product</apiPackage>
-                            <library>resteasy</library>
+                            <library>apache-httpclient</library>
                             <configOptions>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>

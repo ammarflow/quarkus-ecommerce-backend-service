@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
+/**
+ * Represents an order of the user.
+ */
 public class Order {
 
     @JsonProperty("orderId")

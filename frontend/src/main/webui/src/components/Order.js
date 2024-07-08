@@ -11,7 +11,7 @@ const Order = props => {
             <figure className="image is-64x64">
               <img
                 className="is-rounded"
-                src="https://bulma.io/images/placeholders/128x128.png"
+                src="http://localhost:8080/logo192.png"
                 alt={order.orderId}
               />
             </figure>

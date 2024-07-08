@@ -3,6 +3,10 @@ package edu.hm.dako.ecommerce;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
+/**
+ * This is an example of how a database entity (which represents a database table) can be defined.
+ * If you want to use database persistence, this entity needs to be modified to your needs.
+ */
 @Entity
 public class TestEntity {
 

@@ -2,6 +2,9 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Represents a product that should be sold in the online shop.
+ */
 public class Product {
 
     @JsonProperty("productId")

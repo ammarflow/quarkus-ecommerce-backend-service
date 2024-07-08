@@ -2,6 +2,9 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Represents a single order item (product with a given quantity) of an Order.
+ */
 public class OrderItem {
 
     @JsonProperty("productId")
