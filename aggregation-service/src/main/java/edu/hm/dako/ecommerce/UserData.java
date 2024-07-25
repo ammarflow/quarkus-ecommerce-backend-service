@@ -24,7 +24,7 @@ public class UserData {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(final String id) {
         this.id = id;
     }
 
@@ -32,7 +32,7 @@ public class UserData {
         return email;
     }
 
-    public void setEmail(String email) {
+    public void setEmail(final String email) {
         this.email = email;
     }
 
@@ -40,7 +40,7 @@ public class UserData {
         return accessToken;
     }
 
-    public void setAccessToken(String accessToken) {
+    public void setAccessToken(final String accessToken) {
         this.accessToken = accessToken;
     }
 
@@ -48,7 +48,7 @@ public class UserData {
         return accessLevel;
     }
 
-    public void setAccessLevel(Integer accessLevel) {
+    public void setAccessLevel(final Integer accessLevel) {
         this.accessLevel = accessLevel;
     }
 }
