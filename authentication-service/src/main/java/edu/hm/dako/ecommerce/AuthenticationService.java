@@ -19,10 +19,12 @@ import java.util.logging.Logger;
 @Transactional
 public class AuthenticationService implements AuthenticationServiceApi {
 
-    private static final Logger LOGGER = Logger.getLogger(AuthenticationService.class.getName());
+    private static final Logger LOGGER = Logger
+            .getLogger(AuthenticationService.class.getName());
 
     @Override
-    public LoginResultData login(final LoginPostData loginPostData, final String authorizationHeaderValue /* not used */) {
+    public LoginResultData login(final LoginPostData loginPostData,
+                                 final String authorizationHeaderValue /* not used */) {
 
         if (checkIfLoginDataIsValid(loginPostData)) {
             LoginResultData loginResultData = new LoginResultData();

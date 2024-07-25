@@ -97,7 +97,7 @@ export default class App extends Component {
         const user = {
           email,
           token: res.data.access_token,
-          accessLevel: res.data.user.access_level
+          accessLevel: res.data.access_level
         }
 
         this.setState({ user });
