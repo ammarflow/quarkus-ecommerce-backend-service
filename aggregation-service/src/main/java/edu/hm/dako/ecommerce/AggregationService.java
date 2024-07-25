@@ -141,26 +141,81 @@ public class AggregationService {
         }
     }
 
+
+    /**
+     * Method for the frontend to register new users.
+     *
+     * @param userCredentials - the user credentials.
+     */
+    @POST
+    @Path("register")
+    @Consumes("application/json")
+    public void registerUser(final UserCredentials userCredentials) {
+        try {
+            LOGGER.info("received registration data needs to be forwarded to authentication service: "
+                    + objectMapper.writeValueAsString(userCredentials));
+        } catch (JsonProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Could not unmarshall registration Data " + userCredentials);
+        }
+    }
+
     /**
      * Login method for the frontend.
      *
-     * @param loginPostData - the user credentials.
-     * @return - a LoginResultData object including a JWT token and other data about the user
+     * @param userCredentials - the user credentials.
+     * @return - a UserData object including a JWT token and other data about the user
      * @throws ApiException - in case the authentication service could not be reached.
      */
     @POST
     @Path("login")
     @Consumes("application/json")
     @Produces("application/json")
-    public LoginResultData loginUser(final LoginPostData loginPostData) throws ApiException {
+    public UserData loginUser(final UserCredentials userCredentials) throws ApiException {
         ApiClient apiClient = new ApiClient();
         apiClient.setBasePath("http://localhost:8081");
+
         // apiClient.addDefaultHeader("Authorization", "Bearer ...."); for other services you can forward the
-        // Authorization header using apiClient.addDefaultHeader  without the need to define it in the yaml for each
+        // Authorization header using apiClient.addDefaultHeader without the need to define it in the yaml for each
         // operation
 
         AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
-        return authenticationServiceApi.login(loginPostData);
+
+        // Translate Frontend Data Model to Backend Data Model
+        LoginPostData loginPostData = mapUserCredentialsToLoginPostData(userCredentials);
+        LoginResultData loginResultData = authenticationServiceApi.login(loginPostData);
+
+        // Translate backend Data Model to Frontend Data Model
+        return mapLoginResultDataToUserData(loginResultData);
+    }
+
+    /**
+     * This method translates the data UserCredentials model used by the Aggregation Service to the
+     * LoginPostData data model used by the Authentication Service.
+     *
+     * @param userCredentials - user credentials received by the frontend.
+     * @return the LoginPostData model containing the user credentials.
+     */
+    private LoginPostData mapUserCredentialsToLoginPostData(final UserCredentials userCredentials) {
+        LoginPostData loginPostData = new LoginPostData();
+        loginPostData.setEmail(userCredentials.getEmail());
+        loginPostData.setPassword(userCredentials.getPassword());
+        return loginPostData;
+    }
+
+    /**
+     * This method translates the data LoginResultData model used by the Authentication Service to the
+     * UserData data model used by the Aggregation Service.
+     *
+     * @param loginResultData - login result data received from the authentication service.
+     * @return the UserData model containing the login result data.
+     */
+    private UserData mapLoginResultDataToUserData(final LoginResultData loginResultData) {
+        UserData userData = new UserData();
+        userData.setId(loginResultData.getUser().getId());
+        userData.setEmail(loginResultData.getUser().getEmail());
+        userData.setAccessLevel(loginResultData.getUser().getAccessLevel());
+        userData.setAccessToken(loginResultData.getAccessToken());
+        return userData;
     }
 
     /**

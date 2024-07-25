@@ -39,7 +39,7 @@ it is necessary to use the mvnw (Linux/MacOS) or mvnw.cmd (Windows) scripts prov
 Therefore, all commands in the README.md files of the individual projects are specified relative to the root folder
 using those mvnw scripts.
 
-Damit der Maven-Wrapper funktioniert, muss die Umgebungsvariable JAVA_HOME gesetzt sein. Dies können Sie direkt vor der Ausführung auf der Kommandozeile machen, Windows:
+For the Maven wrapper to work, the environment variable JAVA_HOME must be set. You can do this directly before execution on the command line, Windows:
 
         set JAVA_HOME=<JDK21-Directory> 
         (e.g. set JAVA_HOME=C:\dako\jdk-21.0.9+9)
