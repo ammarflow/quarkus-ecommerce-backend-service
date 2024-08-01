@@ -5,3 +5,8 @@ updates:
     open-pull-requests-limit: 100
     schedule:
       interval: daily
+  - package-ecosystem: "npm"
+    directory: "/frontend/src/main/webui/"
+    open-pull-requests-limit: 100
+    schedule:
+      interval: daily
