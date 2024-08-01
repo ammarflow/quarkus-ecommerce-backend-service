@@ -63,7 +63,7 @@
             <plugin>
                 <groupId>com.ethlo.zally</groupId>
                 <artifactId>zally-maven-plugin</artifactId>
-                <version>1.1.0</version>
+                <version>1.1.1</version>
                 <configuration>
                     <!--Configure severities that fail the build. Default is MUST, SHOULD -->
                     <failOn>MUST</failOn>
