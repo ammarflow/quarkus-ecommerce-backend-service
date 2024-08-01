@@ -1,5 +1,5 @@
 import axios from 'axios';
-import jwt_decode from 'jwt-decode';
+import { jwtDecode } from 'jwt-decode';
 
 import React, { Component } from "react";
 import { Routes, Route, Link, BrowserRouter } from "react-router-dom";
@@ -93,7 +93,7 @@ export default class App extends Component {
       })
 
       if(res.status === 200) {
-        const { email } = jwt_decode(res.data.access_token)
+        const { email } = jwtDecode(res.data.access_token)
         const user = {
           email,
           token: res.data.access_token,
