@@ -15,8 +15,3 @@ test:
   tags: [ dako ]
   script:
     - java -cp @/app/jib-classpath-file edu.hm.hafner.grading.gitlab.GitLabAutoGradingRunner
-  artifacts:
-    when: always
-    paths:
-      - target/site/
-    expire_in: 6 mos
