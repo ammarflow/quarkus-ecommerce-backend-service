@@ -19,15 +19,18 @@ const Order = props => {
           <div className="media-content">
             <b style={{ textTransform: "capitalize" }}>
               {" Order Id "}{order.orderId} {" "}
-              <span className="tag is-primary">${order.totalPrice}</span>
+              <span className="tag is-primary">Order Total Price ${order.totalPrice}</span>
             </b>
             {order.items && order.items.length ? (
                 order.items.map((orderItem, index) => (
-                   <div key={index}><small>{" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
-                   <b style={{ textTransform: "capitalize" }}>{orderItem.name}</b> {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "}  {orderItem.price} {"]"}</small></div>
-                ))
+                    <div key={index}>
+                      {" Order Item [ProductID: "}{orderItem.productId} {"], [ProductName: "}
+                      <b style={{textTransform: "capitalize"}}>{orderItem.name}</b> {"], [Type: "} {orderItem.type} {"], [Quantity: "} {orderItem.quantity} {"], [Price per Item: "} {orderItem.price} {"]"}
+                      <span className="tag">Line Total Price: {Math.round(((orderItem.price * orderItem.quantity)  + Number.EPSILON) * 100) / 100}</span>
+                    </div>
+              ))
               ): (
-               <div className="column">
+              <div className="column">
                  <span className="title has-text-grey-light">
                    No order items found!
                  </span>

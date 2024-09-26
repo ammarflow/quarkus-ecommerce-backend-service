@@ -19,13 +19,13 @@ class AddProduct extends Component {
 
   save = async (e) => {
     e.preventDefault();
-    const { name, price, stock, shortDesc, description } = this.state;
+    const { name, price, stock, shortDesc, description, type } = this.state;
 
     if (name && price) {
 
       await axios.post(
         'http://localhost:3001/products',
-        { name, price, stock, shortDesc, description },
+        { name, price, stock, shortDesc, description, type },
       )
 
       this.setState(
@@ -42,7 +42,7 @@ class AddProduct extends Component {
   handleChange = e => this.setState({ [e.target.name]: e.target.value, error: "" });
 
   render() {
-    const { name, price, stock, shortDesc, description } = this.state;
+    const { name, price, stock, shortDesc, description, type } = this.state;
     const { user } = this.props.context;
 
     return !(user && user.accessLevel < 1) ? (
@@ -62,67 +62,77 @@ class AddProduct extends Component {
               <div className="field">
                 <label className="label">Product Name: </label>
                 <input
-                  className="input"
-                  type="text"
-                  name="name"
-                  value={name}
-                  onChange={this.handleChange}
-                  required
+                    className="input"
+                    type="text"
+                    name="name"
+                    value={name}
+                    onChange={this.handleChange}
+                    required
                 />
               </div>
               <div className="field">
                 <label className="label">Price: </label>
                 <input
-                  className="input"
-                  type="number"
-                  name="price"
-                  value={price}
-                  onChange={this.handleChange}
-                  required
+                    className="input"
+                    type="number"
+                    name="price"
+                    value={price}
+                    onChange={this.handleChange}
+                    required
                 />
               </div>
               <div className="field">
                 <label className="label">Available in Stock: </label>
                 <input
-                  className="input"
-                  type="number"
-                  name="stock"
-                  value={stock}
-                  onChange={this.handleChange}
+                    className="input"
+                    type="number"
+                    name="stock"
+                    value={stock}
+                    onChange={this.handleChange}
                 />
               </div>
               <div className="field">
                 <label className="label">Short Description: </label>
                 <input
-                  className="input"
-                  type="text"
-                  name="shortDesc"
-                  value={shortDesc}
-                  onChange={this.handleChange}
+                    className="input"
+                    type="text"
+                    name="shortDesc"
+                    value={shortDesc}
+                    onChange={this.handleChange}
                 />
               </div>
               <div className="field">
                 <label className="label">Description: </label>
                 <textarea
-                  className="textarea"
-                  type="text"
-                  rows="2"
-                  style={{ resize: "none" }}
-                  name="description"
-                  value={description}
-                  onChange={this.handleChange}
+                    className="textarea"
+                    type="text"
+                    rows="2"
+                    style={{resize: "none"}}
+                    name="description"
+                    value={description}
+                    onChange={this.handleChange}
+                />
+              </div>
+              <div className="field">
+                <label className="label">Product Type: </label>
+                <input
+                    className="input"
+                    type="text"
+                    name="type"
+                    value={type}
+                    onChange={this.handleChange}
                 />
               </div>
               {this.state.flash && (
-                <div className={`notification ${this.state.flash.status}`}>
-                  {this.state.flash.msg}
-                </div>
+                  <div className={`notification ${this.state.flash.status}`}>
+                    {this.state.flash.msg}
+                  </div>
               )}
               <div className="field is-clearfix">
                 <button
-                  className="button is-primary is-outlined is-pulled-right"
-                  type="submit"
-                  onClick={this.save}
+                    className="button is-primary is-outlined is-pulled-right"
+                    type="submit"
+                    onClick={this.save}
                 >
                   Submit
                 </button>

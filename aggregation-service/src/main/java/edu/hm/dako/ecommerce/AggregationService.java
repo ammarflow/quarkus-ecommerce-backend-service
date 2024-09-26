@@ -92,7 +92,9 @@ public class AggregationService {
         products.add(TestDataUtil.generateTestProduct());
         products.add(TestDataUtil.generateTestProduct());
         products.add(TestDataUtil.generateTestProduct());
-        products.add(TestDataUtil.generateTestProduct());
+        Product productWithoutStock = TestDataUtil.generateTestProduct();
+        productWithoutStock.setStock(0);
+        products.add(productWithoutStock);
         products.add(TestDataUtil.generateTestProduct());
         products.add(TestDataUtil.generateTestProduct());
 

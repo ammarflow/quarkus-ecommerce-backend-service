@@ -25,6 +25,9 @@ public class Product {
     @JsonProperty("description")
     private String description;
 
+    @JsonProperty("type")
+    private String type;
+
     public String getId() {
         return id;
     }
@@ -71,5 +74,13 @@ public class Product {
 
     public void setDescription(final String description) {
         this.description = description;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(final String type) {
+        this.type = type;
     }
 }
