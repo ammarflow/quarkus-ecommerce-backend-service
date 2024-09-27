@@ -10,7 +10,7 @@ build:
       - "*/target/"
     expire_in: 6 mos
 test:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/uhafner/autograding-gitlab-action:1.12.0
+  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/uhafner/autograding-gitlab-action:2.0.0
   stage: test
   tags: [ dako ]
   script:
