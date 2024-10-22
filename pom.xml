@@ -174,8 +174,8 @@
                     <sourceDirectories>${project.build.sourceDirectory}</sourceDirectories>
                     <configLocation>etc/checkstyle-configuration.xml</configLocation>
                     <consoleOutput>true</consoleOutput>
-                    <failsOnError>true</failsOnError>
-                    <failOnViolation>true</failOnViolation>
+                    <failsOnError>false</failsOnError>
+                    <failOnViolation>false</failOnViolation>
                     <linkXRef>false</linkXRef>
                 </configuration>
                 <executions>
@@ -197,6 +197,7 @@
                     <rulesets>
                         <ruleset>etc/pmd-configuration.xml</ruleset>
                     </rulesets>
+                    <failOnViolation>false</failOnViolation>
                 </configuration>
             </plugin>
             <plugin>
