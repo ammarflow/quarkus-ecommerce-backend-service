@@ -37,9 +37,11 @@ class Login extends Component {
         return this.setState({ error: "Fill all fields!" });
       }
 
+      const email = username
+
       axios.post(
        'http://localhost:3001/register',
-       { username, password },
+       { email, password },
       ).then(response => {
            // Handle response
             if(response.status === 204 || response.status === 200) {
