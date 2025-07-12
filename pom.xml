@@ -207,6 +207,7 @@
                         <ruleset>etc/pmd-configuration.xml</ruleset>
                     </rulesets>
                     <failOnViolation>false</failOnViolation>
+                    <printFailingErrors>true</printFailingErrors>
                 </configuration>
             </plugin>
             <plugin>
