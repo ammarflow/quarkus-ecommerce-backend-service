@@ -127,7 +127,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.9.3.0</version>
+                <version>4.9.3.2</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
@@ -212,7 +212,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.9.3.0</version>
+                <version>4.9.3.2</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
