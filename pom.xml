@@ -17,7 +17,7 @@
         <surefire-plugin.version>3.5.3</surefire-plugin.version>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-        <quarkus.platform.version>3.15.4</quarkus.platform.version>
+        <quarkus.platform.version>3.15.5</quarkus.platform.version>
         <openapi.generator.version>7.14.0</openapi.generator.version>
         <openapi.generator.api.package>edu.hm.dako</openapi.generator.api.package>
     </properties>
@@ -45,7 +45,7 @@
             <dependency>
                 <groupId>io.swagger</groupId>
                 <artifactId>swagger-annotations</artifactId>
-                <version>1.6.15</version>
+                <version>1.6.16</version>
             </dependency>
 
             <dependency>
@@ -70,7 +70,7 @@
             <dependency>
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
-                <version>3.17.0</version>
+                <version>3.18.0</version>
             </dependency>
             <!-- mockserver -->
             <dependency>
@@ -88,14 +88,14 @@
             <dependency>
                 <groupId>io.rest-assured</groupId>
                 <artifactId>rest-assured</artifactId>
-                <version>5.5.1</version>
+                <version>5.5.5</version>
                 <scope>test</scope>
             </dependency>
             <!-- https://mvnrepository.com/artifact/org.apache.httpcomponents.client5/httpclient5 -->
             <dependency>
                 <groupId>org.apache.httpcomponents.client5</groupId>
                 <artifactId>httpclient5</artifactId>
-                <version>5.4.4</version>
+                <version>5.5</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -115,7 +115,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
-                <version>3.26.0</version>
+                <version>3.27.0</version>
                 <configuration>
                     <compileSourceRoots>${project.build.sourceDirectory}</compileSourceRoots>
                     <rulesets>
@@ -127,7 +127,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.9.3.0</version>
+                <version>4.9.3.2</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
@@ -200,7 +200,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
-                <version>3.26.0</version>
+                <version>3.27.0</version>
                 <configuration>
                     <compileSourceRoots>${project.build.sourceDirectory}</compileSourceRoots>
                     <rulesets>
@@ -212,7 +212,7 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.9.3.0</version>
+                <version>4.9.3.2</version>
                 <configuration>
                     <excludeFilterFile>etc/spotbugs-exclusion-filter.xml</excludeFilterFile>
                 </configuration>
