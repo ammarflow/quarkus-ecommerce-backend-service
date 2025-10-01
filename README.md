@@ -17,7 +17,7 @@ This distributed e-commerce system consists of the following main components:
 Those services are backed by a relational database (H2) and a messaging system (Kafka). Whereas the H2 database is
 started automatically along with the order and product services, the Kafka needs to be started using podman compose
 using the ./container/compose.yaml file using the following command from the root directory of this project (you need
-docker for this to work, installation instructions can be found here: https://podman-desktop.io/):
+podman for this to work, installation instructions can be found here: https://podman-desktop.io/, after installation also ensure that compose is properly configured: https://podman-desktop.io/docs/compose/setting-up-compose):
 
     podman compose -f ./container/compose.yaml up -d
 
