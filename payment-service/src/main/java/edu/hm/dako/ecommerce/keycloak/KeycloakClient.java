@@ -50,7 +50,7 @@ public interface KeycloakClient {
             return id;
         }
 
-        public void setId(String id) {
+        public void setId(final String id) {
             this.id = id;
         }
 
@@ -58,7 +58,7 @@ public interface KeycloakClient {
             return enabled;
         }
 
-        public void setEnabled(boolean enabled) {
+        public void setEnabled(final boolean enabled) {
             this.enabled = enabled;
         }
 
@@ -66,7 +66,7 @@ public interface KeycloakClient {
             return url;
         }
 
-        public void setUrl(String url) {
+        public void setUrl(final String url) {
             this.url = url;
         }
 
@@ -74,7 +74,7 @@ public interface KeycloakClient {
             return secret;
         }
 
-        public void setSecret(String secret) {
+        public void setSecret(final String secret) {
             this.secret = secret;
         }
 
@@ -82,16 +82,22 @@ public interface KeycloakClient {
             return realm;
         }
 
-        public void setRealm(String realm) {
+        public void setRealm(final String realm) {
             this.realm = realm;
         }
 
         public String[] getEventTypes() {
-            return eventTypes;
+            if (eventTypes == null) {
+                return new String[0];
+            } else {
+                return eventTypes.clone();
+            }
         }
 
-        public void setEventTypes(String[] eventTypes) {
-            this.eventTypes = eventTypes;
+        public void setEventTypes(final String... eventTypes) {
+            if (eventTypes != null) {
+                this.eventTypes = eventTypes.clone();
+            }
         }
     }
 }
