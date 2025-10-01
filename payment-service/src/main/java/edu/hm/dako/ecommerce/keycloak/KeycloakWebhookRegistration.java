@@ -49,7 +49,7 @@ public class KeycloakWebhookRegistration {
             webhookRegistrationRequest.setUrl("http://host.docker.internal:8081/keycloak-webhooks");
             webhookRegistrationRequest.setSecret("paymentwebhook");
             webhookRegistrationRequest.setRealm("dako");
-            webhookRegistrationRequest.setEventTypes(new String[]{"access.REGISTER"});
+            webhookRegistrationRequest.setEventTypes("access.REGISTER");
             keycloakClient.registerWebHook("Bearer " + adminToken, webhookRegistrationRequest);
         }
 

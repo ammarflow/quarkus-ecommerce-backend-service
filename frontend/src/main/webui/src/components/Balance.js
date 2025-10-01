@@ -11,7 +11,7 @@ const Balance = props => {
     ) : (<>
             <div className="hero is-primary">
                 <div className="hero-body container">
-                    <h4 className="title">Webshop Balance is {balance.total} ETH</h4>
+                    <h4 className="title">Webshop Balance is {balance.total} Credits</h4>
                 </div>
             </div>
             <br/>
@@ -26,13 +26,14 @@ const Balance = props => {
                                             <figure className="image">
                                                 <img
                                                     className="is-rounded"
-                                                    src="http://localhost:8080/ethereum_logo_192.png"
+                                                    src="http://localhost:8080/revenue.png"
                                                     alt={transaction.revenue}
+                                                    width="60%"
                                                 />
                                             </figure>
                                         </div>
                                         <div className="media-content">
-                                            Received {transaction.revenue} ETH from Customer [{transaction.customerId}] for Order [{transaction.orderId}]
+                                            Received {transaction.revenue} Credits from Customer [{transaction.customerId}] for Order [{transaction.orderId}]
                                         </div>
                                     </div>
                                 </div>
