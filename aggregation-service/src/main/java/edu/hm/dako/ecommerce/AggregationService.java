@@ -135,24 +135,6 @@ public class AggregationService {
         }
     }
 
-
-    /**
-     * Method for the frontend to register new users.
-     *
-     * @param userCredentials - the user credentials.
-     */
-    @POST
-    @Path("register")
-    @Consumes("application/json")
-    public void registerUser(final UserCredentials userCredentials) {
-        try {
-            LOGGER.info("received registration data needs to be forwarded to authentication service: "
-                    + objectMapper.writeValueAsString(userCredentials));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall registration Data " + userCredentials);
-        }
-    }
-
     /**
      * Validates the token.
      *
