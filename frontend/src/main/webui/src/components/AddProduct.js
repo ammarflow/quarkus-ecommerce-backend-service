@@ -2,6 +2,7 @@ import React, { Component } from "react";
 import withContext from "../withContext";
 import { Navigate } from "react-router-dom";
 import axios from 'axios';
+import {userService} from "./UserService";
 
 const initState = {
   name: "",
@@ -43,9 +44,8 @@ class AddProduct extends Component {
 
   render() {
     const { name, price, stock, shortDesc, description, type } = this.state;
-    const { user } = this.props.context;
 
-    return !(user && user.accessLevel < 1) ? (
+    return !(userService.isAuthenticated() && userService.hasRole('webshopadmin')) ? (
       <Navigate to="/" />
     ) : (
       <>

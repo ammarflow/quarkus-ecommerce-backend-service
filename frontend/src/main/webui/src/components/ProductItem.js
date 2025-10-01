@@ -1,4 +1,6 @@
 import React from "react";
+import { Popup } from 'semantic-ui-react'
+import { BsFillInfoCircleFill } from "react-icons/bs";
 
 const ProductItem = props => {
   const { product } = props;
@@ -26,30 +28,31 @@ const ProductItem = props => {
                         )}
                     </span>
                 </b>
+
                 <div>{product.type}</div>
                 <div>{product.shortDesc}</div>
-                <div>{product.description}</div>
 
-                <div className="is-clearfix">
-                    <button
-                        className="button is-small is-outlined is-primary is-pulled-right"
-                        onClick={() =>
-                            props.addToCart({
-                                id: product.name,
-                                product,
-                                amount: 1
-                            })
-                        }
-                        disabled={product.stock <= 0}
-                    >
-                        Add to Cart
-                    </button>
+                <Popup content={product.description} trigger={<BsFillInfoCircleFill />} />
+                    <div className="is-clearfix">
+                        <button
+                            className="button is-small is-outlined is-primary is-pulled-right"
+                            onClick={() =>
+                                props.addToCart({
+                                    id: product.name,
+                                    product,
+                                    amount: 1
+                                })
+                            }
+                            disabled={product.stock <= 0}
+                        >
+                            Add to Cart
+                        </button>
+                    </div>
                 </div>
-            </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+                    </div>
+                    </div>
+                    </div>
+                    );
+                };
 
-export default ProductItem;
+                    export default ProductItem;
