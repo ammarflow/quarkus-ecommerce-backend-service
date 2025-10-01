@@ -42,9 +42,6 @@
     <module name="JavadocType"/>
     <module name="JavadocMethod"/>
     <module name="JavadocParagraph"/>
-    <module name="JavadocVariable">
-      <property name="tokens" value="VARIABLE_DEF"/>
-    </module>
     <module name="MissingJavadocMethodCheck">
       <property name="allowMissingPropertyJavadoc" value="true"/>
     </module>

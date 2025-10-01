@@ -1,39 +1,50 @@
 package edu.hm.dako.ecommerce.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
+import jakarta.ws.rs.*;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import java.util.List;
 
+/**
+ * This interface is used to register a webhook at keycloak.
+ **/
 @Path("/realms/dako/webhooks")
 @RegisterRestClient(baseUri = "http://localhost:18180")
 public interface KeycloakClient {
 
+    /**
+     * Register a webhook at keycloak.
+     *
+     * @param authHeader                 - a token that authorizes the request.
+     * @param webhookRegistrationRequest - the request that contains the webhook information.
+     */
     @POST
     void registerWebHook(@HeaderParam("Authorization") String authHeader, WebhookRegistration webhookRegistrationRequest);
 
+    /**
+     * Get all existing webhooks.
+     *
+     * @param authHeader - a token that authorizes the request.
+     * @return - a list of existing webhooks.
+     */
     @GET
     @Consumes("application/json")
     List<WebhookRegistration> getExistingWebHook(@HeaderParam("Authorization") String authHeader);
 
     class WebhookRegistration {
         @JsonProperty
-        String id;
+        private String id;
         @JsonProperty
-        boolean enabled;
+        private boolean enabled;
         @JsonProperty
-        String url;
+        private String url;
         @JsonProperty
-        String secret;
+        private String secret;
         @JsonProperty
-        String realm;
+        private String realm;
         @JsonProperty
-        String[] eventTypes;
+        private String[] eventTypes;
 
         public String getId() {
             return id;

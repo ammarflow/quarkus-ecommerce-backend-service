@@ -35,8 +35,8 @@ public class KeycloakWebhookRegistration {
         LOGGER.info("Keycloak admin token: " + adminToken);
 
         if (keycloakClient.getExistingWebHook("Bearer " + adminToken).stream()
-                .filter(whr -> "http://host.docker.internal:8081/keycloak-webhooks".equals(whr.url)
-                        && whr.enabled).findFirst().isPresent()) {
+                .filter(whr -> "http://host.docker.internal:8081/keycloak-webhooks".equals(whr.getUrl())
+                        && whr.isEnabled()).findFirst().isPresent()) {
 
             LOGGER.info("Keycloak webhook already registered");
         } else {
