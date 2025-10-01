@@ -1,0 +1,7 @@
+@startuml
+
+skinparam Shadowing true
+
+Keycloak -> PaymentService: call keycloak-webhooks
+PaymentService -> PaymentService: register user and initialize credits for current suer
+@enduml

@@ -1,0 +1,12 @@
+@startuml
+
+skinparam Shadowing true
+
+Frontend -> AggregationService: newProduct + Token
+AggregationService -> Keycloak: validateToken
+AggregationService -> ProductService: newProduct  + Token
+ProductService -> Keycloak: validateToken
+ProductService -> ProductService: checkIsAdmin
+ProductService -> AggregationService: OK
+AggregationService -> Frontend: OK
+@enduml
