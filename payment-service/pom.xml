@@ -2,8 +2,8 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <artifactId>authentication-service</artifactId>
-    <description>A service that handles price data</description>
+    <artifactId>payment-service</artifactId>
+    <description>A test service for deployment in a k8s cluster</description>
 
     <parent>
         <groupId>edu.hm.dako</groupId>
@@ -11,15 +11,11 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-
     <dependencies>
+        <!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-rest-jackson</artifactId>
-        </dependency><!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
-        <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-smallrye-jwt</artifactId>
+            <artifactId>quarkus-smallrye-jwt-build</artifactId>
         </dependency>
         <dependency>
             <groupId>io.swagger</groupId>
@@ -38,6 +34,56 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-h2</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.openapitools</groupId>
+            <artifactId>jackson-databind-nullable</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-messaging-kafka</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-junit5</artifactId>
+            <version>3.17.7</version>
+        </dependency>
+        <!-- https://mvnrepository.com/artifact/org.testcontainers/testcontainers -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>1.21.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.21.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-oidc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-keycloak-authorization</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-oidc-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
@@ -47,7 +93,7 @@
                 <artifactId>quarkus-maven-plugin</artifactId>
                 <version>${quarkus.platform.version}</version>
                 <configuration>
-                    <debug>5006</debug>
+                    <debug>5008</debug>
                 </configuration>
                 <extensions>true</extensions>
                 <executions>
@@ -68,7 +114,7 @@
                     <!--Configure severities that fail the build. Default is MUST, SHOULD -->
                     <failOn>MUST</failOn>
                     <!-- The input file to validate -->
-                    <source>${project.basedir}/src/main/resources/authentication-openapi.yaml</source>
+                    <source>${project.basedir}/src/main/resources/payment-openapi.yaml</source>
                     <!--Ignore certain rules. Default is none -->
                     <skipRules>
                         <skipRule>ApiAudienceRule</skipRule>
@@ -108,7 +154,7 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.basedir}/src/main/resources/authentication-openapi.yaml</inputSpec>
+                            <inputSpec>${project.basedir}/src/main/resources/payment-openapi.yaml</inputSpec>
                             <generatorName>jaxrs-resteasy-eap</generatorName>
                             <generateApiDocumentation>false</generateApiDocumentation>
                             <generateApiTests>false</generateApiTests>
@@ -118,7 +164,7 @@
                             <generateModelDocumentation>false</generateModelDocumentation>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <apisToGenerate>
-                                AuthenticationService
+                                PaymentService
                             </apisToGenerate>
                             <modelPackage>${openapi.generator.api.package}.model</modelPackage>
                             <apiPackage>${openapi.generator.api.package}</apiPackage>
@@ -135,6 +181,25 @@
                             <templateResourcePath>
                                 ${project.basedir}/../templates/JavaJaxRS/resteasy/eap
                             </templateResourcePath>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>add-source</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>src/generated/java</source>
+                            </sources>
                         </configuration>
                     </execution>
                 </executions>

@@ -24,7 +24,7 @@
 
     <modules>
         <module>product-service</module>
-        <module>authentication-service</module>
+        <module>payment-service</module>
         <module>checkout-service</module>
         <module>order-service</module>
         <module>frontend</module>

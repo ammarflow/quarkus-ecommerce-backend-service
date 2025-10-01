@@ -40,33 +40,6 @@
                     </execution>
                 </executions>
             </plugin>
-            <plugin>
-                <groupId>org.openapitools</groupId>
-                <artifactId>openapi-generator-maven-plugin</artifactId>
-                <version>${openapi.generator.version}</version>
-                <executions>
-                    <execution>
-                        <id>javascript</id>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
-                        <configuration>
-                            <inputSpec>${project.parent.basedir}/authentication-service/src/main/resources/authentication-openapi.yaml</inputSpec>
-                            <generatorName>javascript-flowtyped</generatorName>
-                            <output>${project.build.directory}/generated-sources/javascript</output>
-                            <generateApiDocumentation>false</generateApiDocumentation>
-                            <generateApiTests>false</generateApiTests>
-                            <generateApis>true</generateApis>
-                            <generateSupportingFiles>true</generateSupportingFiles>
-                            <generateModelTests>false</generateModelTests>
-                            <generateModels>true</generateModels>
-                            <generateModelDocumentation>false</generateModelDocumentation>
-                            <apisToGenerate>UsageModelElementTypeService,DatascopeManagementService,DatascopeService,DatasourceService,DatasourceTypeService,ImporterService,ProjectService,AgentMetaDataService,MeasurementDataService,AllocationModelService,EditorSettingsService,ChartsService,FeatureFlagService,PerformanceDataAdministrationService,RepositoryModelService,SimulationResultService,ResourceEnvironmentModelService,SimulatorConfigurationService,SimulatorService,SystemModelService,TreeviewerService,TransactionOverviewService,UserCapacityService,UserService,UsageModelService,StripeKeyService,ComparisonService,SubscriptionService,TicketService,NotificationService</apisToGenerate>
-                            <templateResourcePath>${project.basedir}/src/main/webui/src/api</templateResourcePath>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 </project>
