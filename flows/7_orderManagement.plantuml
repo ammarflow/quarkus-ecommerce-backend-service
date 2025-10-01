@@ -1,0 +1,25 @@
+@startuml
+
+skinparam Shadowing true
+FrontendService -> AggregationService: getOrders (Token)
+AggregationService -> Keycloak: validateToken
+AggregationService -> OrderService: getOrders (Token)
+OrderService -> Keycloak: validateToken
+OrderService -> OrderService: fetchOnlyOrdersIdentifiedByToken
+OrderService -> AggregationService: list of orders for the user
+AggregationService -> FrontendService: list of orders for the user
+FrontendService -> AggregationService: cancelOrder (orderId + Token)
+AggregationService -> Keycloak: validateToken
+AggregationService -> OrderService: cancelOrder (orderId + Token)
+OrderService -> Keycloak: validateToken
+OrderService -> OrderService: cancel order if user owns order
+OrderService -> ProductService: cancelReservations (reservationIds + Token)
+ProductService -> Keycloak: validateToken
+ProductService -> OrderService: OK / Not OK
+OrderService -> PaymentService: cancelPayment (paymentId + Token)
+PaymentService -> Keycloak: validateToken
+PaymentService -> PaymentService: return payment to user
+PaymentService -> OrderService: OK / Not OK
+OrderService -> AggregationService: OK  / Not OK
+AggregationService -> FrontendService:  OK  / Not OK
+@enduml

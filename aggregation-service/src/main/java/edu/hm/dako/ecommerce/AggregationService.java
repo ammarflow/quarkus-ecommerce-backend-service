@@ -2,20 +2,9 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.hm.dako.ApiClient;
-import edu.hm.dako.ApiException;
-import edu.hm.dako.authentication.AuthenticationServiceApi;
-import edu.hm.dako.authentication.model.LoginPostData;
-import edu.hm.dako.authentication.model.LoginResultData;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
 
 import java.util.ArrayList;
@@ -31,6 +20,9 @@ import java.util.logging.Logger;
 public class AggregationService {
 
     private static final Logger LOGGER = Logger.getLogger(AggregationService.class.getName());
+
+    @Inject
+    private SecurityIdentity identity;
 
     @Inject
     private ObjectMapper objectMapper;
@@ -143,83 +135,6 @@ public class AggregationService {
         }
     }
 
-
-    /**
-     * Method for the frontend to register new users.
-     *
-     * @param userCredentials - the user credentials.
-     */
-    @POST
-    @Path("register")
-    @Consumes("application/json")
-    public void registerUser(final UserCredentials userCredentials) {
-        try {
-            LOGGER.info("received registration data needs to be forwarded to authentication service: "
-                    + objectMapper.writeValueAsString(userCredentials));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall registration Data " + userCredentials);
-        }
-    }
-
-    /**
-     * Login method for the frontend.
-     *
-     * @param userCredentials - the user credentials.
-     * @return - a UserData object including a JWT token and other data about the user
-     * @throws ApiException - in case the authentication service could not be reached.
-     */
-    @POST
-    @Path("login")
-    @Consumes("application/json")
-    @Produces("application/json")
-    public UserData loginUser(final UserCredentials userCredentials) throws ApiException {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath("http://localhost:8081");
-
-        // apiClient.addDefaultHeader("Authorization", "Bearer ...."); for other services you can forward the
-        // Authorization header using apiClient.addDefaultHeader without the need to define it in the yaml for each
-        // operation
-
-        AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
-
-        // Translate Frontend Data Model to Backend Data Model
-        LoginPostData loginPostData = mapUserCredentialsToLoginPostData(userCredentials);
-        LoginResultData loginResultData = authenticationServiceApi.login(loginPostData);
-
-        // Translate backend Data Model to Frontend Data Model
-        return mapLoginResultDataToUserData(loginResultData);
-    }
-
-    /**
-     * This method translates the data UserCredentials model used by the Aggregation Service to the
-     * LoginPostData data model used by the Authentication Service.
-     *
-     * @param userCredentials - user credentials received by the frontend.
-     * @return the LoginPostData model containing the user credentials.
-     */
-    private LoginPostData mapUserCredentialsToLoginPostData(final UserCredentials userCredentials) {
-        LoginPostData loginPostData = new LoginPostData();
-        loginPostData.setEmail(userCredentials.getEmail());
-        loginPostData.setPassword(userCredentials.getPassword());
-        return loginPostData;
-    }
-
-    /**
-     * This method translates the data LoginResultData model used by the Authentication Service to the
-     * UserData data model used by the Aggregation Service.
-     *
-     * @param loginResultData - login result data received from the authentication service.
-     * @return the UserData model containing the login result data.
-     */
-    private UserData mapLoginResultDataToUserData(final LoginResultData loginResultData) {
-        UserData userData = new UserData();
-        userData.setId(loginResultData.getUser().getId());
-        userData.setEmail(loginResultData.getUser().getEmail());
-        userData.setAccessLevel(loginResultData.getUser().getAccessLevel());
-        userData.setAccessToken(loginResultData.getAccessToken());
-        return userData;
-    }
-
     /**
      * Validates the token.
      *
@@ -233,5 +148,33 @@ public class AggregationService {
             LOGGER.info("Forwarding the authorizationHeader to Authentication Service for Validation");
             // TODO validate Token with Authentication Service
         }
+    }
+
+    /**
+     * Receives the current balance of the webshop including the individual transactions.
+     * This endpoint can only be called by admin users.
+     *
+     * @param authorizationHeaderValue - the JWT token of the calling user.
+     * @return the current balance including the individual transactions.
+     */
+    @GET
+    @Path("balance")
+    public Balance getBalance(@HeaderParam("Authorization") final String authorizationHeaderValue) {
+        // getting the balance is only possible for logged-in admin users
+        if (verifyThatUserIsInRole("webshopadmin")) {
+            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
+                    + ", needs to be forwarded to payment service");
+            return TestDataUtil.generateTestBalance();
+        } else {
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+        }
+    }
+
+    private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
+        return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
+    }
+
+    private boolean verifyThatUserIsInRole(final String roleName) {
+        return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 }

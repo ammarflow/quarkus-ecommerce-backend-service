@@ -1,0 +1,13 @@
+@startuml
+
+skinparam Shadowing true
+
+CheckoutService -> ProductService: reserveProduct
+ProductService -> CheckoutService: reservationIds
+
+OrderService -> ProductService: confirmReservations(reservationIds)
+ProductService -> OrderService: OK
+
+OrderService -> ProductService: deleteReservations(reservationIds)
+ProductService -> OrderService: OK
+@enduml

@@ -92,4 +92,30 @@ public class TestDataUtil {
         return product;
     }
 
+    /**
+     * Generates a test balance for the webshop.
+     *
+     * @return - a test balance to fill the frontend.
+     */
+    public static Balance generateTestBalance() {
+
+        Balance balance = new Balance();
+
+        List<Transaction> testTransactions = new ArrayList<>();
+        Transaction testTransaction1 = new Transaction();
+        testTransaction1.setCustomerId("customer1");
+        testTransaction1.setOrderId(1);
+        testTransaction1.setRevenue(100.0);
+        testTransactions.add(testTransaction1);
+        Transaction testTransaction2 = new Transaction();
+        testTransaction2.setCustomerId("customer2");
+        testTransaction2.setOrderId(2);
+        testTransaction2.setRevenue(200.0);
+        testTransactions.add(testTransaction2);
+
+        balance.setTransactions(testTransactions);
+
+        balance.setTotal(testTransactions.stream().mapToDouble(Transaction::getRevenue).sum());
+        return balance;
+    }
 }

@@ -1,5 +1,5 @@
 build:
-  image: mirror.gcr.io/library/maven:3.9.8-eclipse-temurin-21
+  image: mirror.gcr.io/library/maven:3.9.11-eclipse-temurin-21
   stage: build
   tags: [ dako ]
   script:
@@ -10,7 +10,7 @@ build:
       - "*/target/"
     expire_in: 6 mos
 test:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/uhafner/autograding-gitlab-action:3.5.0
+  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/uhafner/autograding-gitlab-action:4.0.0
   stage: test
   tags: [ dako ]
   script:

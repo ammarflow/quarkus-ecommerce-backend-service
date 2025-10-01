@@ -1,0 +1,20 @@
+@startuml
+
+skinparam Shadowing true
+
+Frontend -> AggregationService: ShoppingCart + Token
+AggregationService -> Keycloak: validateToken
+AggregationService -> CheckoutService: ShoppingCart  + Token
+CheckoutService -> Keycloak: validateToken
+CheckoutService -> ProductService: reserve product stock
+ProductService -> Keycloak: validateToken
+CheckoutService <- ProductService: reservation success/fail
+CheckoutService -> PaymentService: handle payment for order
+PaymentService -> Keycloak: validateToken
+CheckoutService <- PaymentService: payment success/fail
+CheckoutService --> OrderService: Event with Reference to Checkout Data
+CheckoutService -> AggregationService: OK
+AggregationService -> Frontend: OK
+OrderService -> CheckoutService: getCheckoutData
+CheckoutService -> OrderService: checkout data (cart, payment, reservation)
+@enduml

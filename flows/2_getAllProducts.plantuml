@@ -1,0 +1,9 @@
+@startuml
+
+skinparam Shadowing true
+
+Frontend -> AggregationService: getProducts
+AggregationService -> ProductService: getProducts
+ProductService -> AggregationService: List of Products
+AggregationService -> Frontend: List of Products
+@enduml

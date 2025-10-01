@@ -1,0 +1,13 @@
+@startuml
+
+skinparam Shadowing true
+
+CheckoutService --> OrderService: Event with Reference to Checkout Data
+OrderService -> CheckoutService: getCheckoutData (please note that you need a new token here)
+CheckoutService -> OrderService: checkout data (cart, payment, reservation)
+OrderService -> ProductService: confirmReservations(reservationIds)  (please note that you need a new token here)
+ProductService -> OrderService: OK
+OrderService -> PaymentService: updatePaymentWithOrderId(paymentId, orderId)  (please note that you need a new token here)
+PaymentService -> OrderService: OK
+OrderService -> OrderService: storeOrder
+@enduml

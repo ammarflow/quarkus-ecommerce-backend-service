@@ -1,0 +1,13 @@
+@startuml
+
+skinparam Shadowing true
+
+Frontend -> AggregationService: getBalance + Token
+AggregationService -> Keycloak: validateToken
+AggregationService -> PaymentService: getBalance  + Token
+PaymentService -> Keycloak: validateToken
+PaymentService -> PaymentService: checkIsAdmin
+
+PaymentService -> AggregationService: totalBalance + individualTransactions
+AggregationService -> Frontend: totalBalance + individualTransactions
+@enduml
