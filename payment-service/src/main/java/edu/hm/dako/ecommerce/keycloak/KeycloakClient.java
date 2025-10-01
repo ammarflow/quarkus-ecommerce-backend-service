@@ -32,6 +32,9 @@ public interface KeycloakClient {
     @Consumes("application/json")
     List<WebhookRegistration> getExistingWebHook(@HeaderParam("Authorization") String authHeader);
 
+    /**
+     * This class represents a webhook registration request.
+     */
     class WebhookRegistration {
         @JsonProperty
         private String id;
@@ -86,6 +89,10 @@ public interface KeycloakClient {
             this.realm = realm;
         }
 
+        /**
+         * Get the event types that should be registered for this webhook.
+         * @return - array of event types
+         */
         public String[] getEventTypes() {
             if (eventTypes == null) {
                 return new String[0];
@@ -94,6 +101,10 @@ public interface KeycloakClient {
             }
         }
 
+        /**
+         * Set the event types that should be registered for this webhook.
+         * @param eventTypes - array of event types
+         */
         public void setEventTypes(final String... eventTypes) {
             if (eventTypes != null) {
                 this.eventTypes = eventTypes.clone();
