@@ -1,7 +1,9 @@
 package edu.hm.dako.ecommerce;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.SequenceGenerator;
 
 /**
  * This is an example of how a database entity (which represents a database table) can be defined.
@@ -10,15 +12,17 @@ import jakarta.persistence.Id;
 @Entity
 public class TestEntity {
 
-    private String id;
+    private Long id;
     private String name;
 
     @Id
-    public String getId() {
+    @SequenceGenerator(name = "testSeq", sequenceName = "test_id_seq", allocationSize = 1, initialValue = 1)
+    @GeneratedValue(generator = "testSeq")
+    public Long getId() {
         return id;
     }
 
-    public void setId(final String id) {
+    public void setId(final Long id) {
         this.id = id;
     }
 

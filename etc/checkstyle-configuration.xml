@@ -43,7 +43,6 @@
     <module name="JavadocMethod"/>
     <module name="JavadocParagraph"/>
     <module name="JavadocVariable">
-      <property name="scope" value="protected"/>
       <property name="tokens" value="VARIABLE_DEF"/>
     </module>
     <module name="MissingJavadocMethodCheck">
