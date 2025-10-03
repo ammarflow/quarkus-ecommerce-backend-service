@@ -1,5 +1,5 @@
 build:
-  image: mirror.gcr.io/library/maven:3.9.11-eclipse-temurin-21
+  image: mirror.gcr.io/library/eclipse-temurin:21-jdk
   stage: build
   tags: [ dako ]
   script:
