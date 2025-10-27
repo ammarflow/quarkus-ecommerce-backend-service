@@ -162,7 +162,7 @@ public class AggregationService {
     public Balance getBalance(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         // getting the balance is only possible for logged-in admin users
         if (verifyThatUserIsInRole("webshopadmin")) {
-            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
+            LOGGER.info("received getBalance request with Authorization header " + authorizationHeaderValue
                     + ", needs to be forwarded to payment service");
             return TestDataUtil.generateTestBalance();
         } else {
