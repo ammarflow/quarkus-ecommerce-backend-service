@@ -57,3 +57,14 @@ Register Payment Webhook Endpoint:
         "access.REGISTER"
         ]
         }'
+
+
+> **Important for Windows Users with podman on WSL:**
+> In case the webhook is not triggered from Keycloak to the payment service, please have a look at the ./container/compose.yaml and add the following configuration to the keycloak service:
+>
+> > extra_hosts:
+> >
+> >     - "host.docker.internal:${HOST_IP}" 
+>
+> In order for this config to work, you now need to set the HOST_IP environment variable to the IP address of your Windows host, this is done automatically, if you run the following powershell (ps) script to start the containers:
+> > ./container/run-containers.ps1
