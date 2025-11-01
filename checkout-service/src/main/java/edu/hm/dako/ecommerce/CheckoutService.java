@@ -23,6 +23,9 @@ public class CheckoutService implements CheckoutServiceApi {
     @Inject
     private KafkaService kafkaService;
 
+    @Inject
+    private DBService dbService;
+
     @Override
     public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
@@ -34,6 +37,8 @@ public class CheckoutService implements CheckoutServiceApi {
         helloWorldData.setFirstName(firstName);
         // set lastname passed by the client as query parameter to the response body
         helloWorldData.setLastName(lastName);
+
+        handlePersistenceIfRequired(helloWorldData);
 
         sendMessage(helloWorldData);
 
@@ -48,6 +53,18 @@ public class CheckoutService implements CheckoutServiceApi {
         LOGGER.info("Need to validate token " + authorizationHeaderValue);
         // extract token fromauthorizationHeaderValue
         //authenticationServiceApi.validate(token); -- once possible
+    }
+
+    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
+        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
+                + helloWorldData.getLastName());
+
+        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
+
+        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
+
+        // removing an entity dbService.removeEntity(testEntity);
+        // getting a specific entity dbService.getEntity(2l);
     }
 
     private void sendMessage(final HelloWorldData helloWorldData) {
