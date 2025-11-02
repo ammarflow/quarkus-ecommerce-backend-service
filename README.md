@@ -5,8 +5,7 @@ This distributed e-commerce system consists of the following main components:
 - A [frontend](frontend/README.md) that is used as the interface for the end user (http://localhost:8080)
 - An [aggregation-service](aggregation-service/README.md) that that aggregates data from the various services for the
   frontend (http://localhost:3001)
-- An [payment-service](payment-service/README.md) that is used to pay orders
-  users (http://localhost:8081)
+- An [payment-service](payment-service/README.md) that is used to manage payments (http://localhost:8081)
 - A [product-service](product-service/README.md) that is used to provide product data to the
   frontend (http://localhost:8082)
 - A [checkout-service](checkout-service/README.md) that receives the cart data from the frontend and converts it to an
