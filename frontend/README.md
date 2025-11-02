@@ -8,7 +8,7 @@ This frontend code is based on [this SitePoint tutorial](https://www.sitepoint.c
 
 # Starting the required services
 
-The frontend needs the [aggregation-service](../aggregation-service/README.md) and the  [authentication-service](../authentication-service/README.md) components to run. 
+The frontend needs the [aggregation-service](../aggregation-service/README.md) and the  Keycloak components to run. 
 
 # Starting the frontend application (from root folder)
 
