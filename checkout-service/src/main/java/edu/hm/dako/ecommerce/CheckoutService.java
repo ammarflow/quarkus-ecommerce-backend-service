@@ -69,7 +69,7 @@ public class CheckoutService implements CheckoutServiceApi {
 
     private void sendMessage(final HelloWorldData helloWorldData) {
         try {
-            kafkaService.publishCloudEvent(helloWorldData);
+            kafkaService.publishEvent(helloWorldData);
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not publish cloud event " + e.getMessage(), e);
         }
