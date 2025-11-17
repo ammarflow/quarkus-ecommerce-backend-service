@@ -3,40 +3,107 @@ info:
   title: E-Commerce Checkout API
   description: This is the API documentation of the Checkout service.
   contact:
-    name: Dako Student Team X
-    email: dako-student@hm.edu
+    name: Melih Ilgen Team 14
+    email: bisa16fu@hm.edu
     url: http://localhost:8083
   x-audience: external-public
   version: "1.0"
+
 paths:
-  /hello-resources:
-    get:
+  /baskets:
+    post:
+      summary: Initiates the checkout process for the current shopping basket.
+      description: >
+        Reserves all products via Product Service, executes payment via Payment Service
+        and triggers an order event. If either reservation or payment fails,
+        the checkout is aborted and all reservations are canceled.
       tags:
         - Checkout Service
-      operationId: helloWorld
-      parameters:
-        - name: first_name
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: last_name
-          in: query
-          required: true
-          schema:
-            type: string
-
+      operationId: initiateCheckout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cart'
       responses:
-        200:
-          description: default response
+        201:
+          description: Checkout successfully completed - order created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HelloWorldData'
-        default:
-          description: Bad request
+                $ref: '#/components/schemas/CheckoutResult'
+        400:
+          description: Invalid basket or missing fields.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        409:
+          description: Product reservation failed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal checkout processing error
           content:
             "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Payment failed - reservation has been canceled.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+  
+  
+  /baskets/{order_id}:
+    get:
+      summary: Retrieves the checkout result for a completed order.
+      description: >
+        Called by the Order Service to retrieve the checkout information associated with
+        an order after the checkout event has been emitted.
+      tags:
+        - Checkout Service
+      operationId: getCheckoutResult
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Checkout result found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResult'
+        404:
+          description: Checkout result not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error.
+          content:
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -45,14 +112,91 @@ components:
     BearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT  # optional, for documentation purposes only
+      bearerFormat: JWT
+
   schemas:
-    HelloWorldData:
+    Cart:
       type: object
+      required:
+        - cart_items
       properties:
-        first_name:
+        cart_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+
+    CartItem:
+      type: object
+      required:
+        - amount
+        - product
+      properties:
+        amount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Quantity of the product.
+        product:
+          $ref: '#/components/schemas/Product'
+
+    Product:
+      type: object
+      required:
+        - product_id
+        - name
+        - price
+      properties:
+        product_id:
           type: string
-        last_name:
+          format: uuid
+          description: Product identifier.
+        name:
           type: string
+        price:
+          type: number
+          format: double
+        short_desc:
+          type: string
+        description:
+          type: string
+        product_type:
+          type: string
+          description: Product category/type.
+
+    CheckoutResult:
+      type: object
+      required:
+        - order_id
+        - user_id
+        - items
+        - total_price
+        - payment_status
+        - reservation_status
+        - completed
+      properties:
+        order_id:
+          type: string
+          format: uuid
+          description: Order ID assigned after checkout completion.
+        user_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        total_price:
+          type: number
+          format: double
+        payment_status:
+          type: string
+          enum: [ PAID,FAILED ]
+        reservation_status:
+          type: string
+          enum: [ RESERVED, FAILED, CANCELED ]
+        completed:
+          type: boolean
+          description: Indicates whether reservation, payment and order creation succeeded.
+
 security:
   - BearerAuth: [ ]
