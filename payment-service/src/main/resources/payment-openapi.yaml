@@ -3,8 +3,8 @@ info:
   title: E-Commerce Order API
   description: This is the API documentation of the Payment service.
   contact:
-    name: Dako Student Team X
-    email: dako-student@hm.edu
+    name: Medine Arli Team 14
+    email: m.arli6@hm.edu
     url: http://localhost:8084
   x-audience: external-public
   version: "1.0"
@@ -13,53 +13,244 @@ paths:
     post:
       tags:
         - Payment Service
+      summary: Register a new user and initialize credits.
+      description: >
+        Called by Keycloak whenever a new user registers.
+        Initializes credit balance for the new user.
       operationId: keycloakWebhook
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: string
-
+              $ref: '#/components/schemas/UserRegistration'
       responses:
-        204:
-          description: default response
-        default:
-          description: Bad request
-          content:
-            "application/problem+json":
-              schema:
-                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-
-  /hello-resources:
-    get:
-      tags:
-        - Payment Service
-      operationId: helloWorld
-      parameters:
-        - name: first_name
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: last_name
-          in: query
-          required: true
-          schema:
-            type: string
-
-      responses:
-        200:
-          description: default response
+        201:
+          description: Webhook processed – user credits stored
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HelloWorldData'
+                type: object
+                properties:
+                  status:
+                    type: string
+        400:
+          description: Invalid webhook payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Unauthorized request
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Bad request
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+  /transactions:
+    post:
+      tags:
+        - Payment Service
+      operationId: createPayment
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          content:
+            application/json:
+              schema:
+                type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payment'
+      responses:
+        201:
+          description: Payment successfully created
+        400:
+          description: Invalid request format
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        409:
+          description: Payment already exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+  /transactions/{order_id}:
+    get:
+      tags:
+        - Payment Service
+      operationId: getPayment
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          content:
+            application/json:
+              schema:
+                type: string
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        200:
+          description: Payment status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        401:
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Payment not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+    delete:
+      tags:
+      - Payment Service
+      operationId: cancelPayment
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        204:
+          description: Payment cancelled
+        400:
+          description: Invalid cancellation request
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Unauthorized request
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Payment not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+  /balances:
+      get:
+        tags:
+          - Payment Service
+        operationId: getBalance
+        parameters:
+          - name: Authorization
+            in: header
+            required: true
+            schema:
+              type: string
+        responses:
+          200:
+            description: Current balance and transactions
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Balance'
+          401:
+            description: Missing or invalid token
+            content:
+              application/problem+json:
+                schema:
+                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+          403:
+            description: Admin role required
+            content:
+              application/problem+json:
+                schema:
+                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+          500:
+            description: Internal server error
+            content:
+              application/problem+json:
+                schema:
+                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+          default:
+            description: Unexpected error
+            content:
+              application/problem+json:
+                schema:
+                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
 components:
   securitySchemes:
@@ -67,12 +258,55 @@ components:
       type: http
       scheme: bearer
   schemas:
-    HelloWorldData:
+    UserRegistration:
       type: object
       properties:
-        first_name:
+        user_id:
           type: string
-        last_name:
+          format: uuid
+        email:
           type: string
+        initial_credits:
+          type: integer
+          format: int32
+    Payment:
+      type: object
+      required:
+        - payment_id
+        - user_id
+        - amount
+        - status
+      properties:
+        payment_id:
+          type: string
+        user_id:
+          type: string
+        amount:
+          type: number
+          format: double
+        status:
+          type: string
+          x-extensible-enum: [PAID, FAILED, REFUNDED]
+    Balance:
+        type: object
+        properties:
+          total:
+            type: number
+            format: double
+          transactions:
+            type: array
+            items:
+              $ref: '#/components/schemas/Transaction'
+    Transaction:
+        type: object
+        properties:
+          order_id:
+            type: integer
+            format: int64
+          customer_id:
+            type: string
+          revenue:
+            type: number
+            format: double
 security:
   - BearerAuth: [ ]
