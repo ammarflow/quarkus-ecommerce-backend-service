@@ -32,50 +32,56 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckoutResultData'
+                $ref: '#/components/schemas/Basket'
         400:
-          description: Invalid basket or missing fields.
+          description: Invalid basket or missing required fields.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Authentication required - missing or invalid token.
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         409:
-          description: Product reservation failed.
+          description: Product reservation failed due to insufficient stock or conflicting state.
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         500:
-          description: Internal checkout processing error
+          description: Unexpected internal processing error during checkout (e.g. failure handling reservation state, payment state, or event emission).
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Payment failed - reservation has been canceled.
+          description: Payment or Product Service temporarily unavailable (retry later).
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Unexpected error
+          description: Unexpected error occurred.
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
   
   
-  /baskets/{order_id}:
+  /baskets/{basket_id}:
     get:
-      summary: Retrieves the checkout result for a completed order.
+      summary: Retrieves the basket data for a completed order.
       description: >
-        Called by the Order Service to retrieve the checkout information associated with
+        Called by the Order Service to retrieve the basket data associated with
         an order after the checkout event has been emitted.
       tags:
         - Checkout Service
-      operationId: getCheckoutResultData
+      operationId: getBasketData
       parameters:
-        - name: order_id
+        - name: basket_id
           in: path
           required: true
           schema:
@@ -83,19 +89,32 @@ paths:
             format: uuid
       responses:
         200:
-          description: Checkout result found.
+          description: Basket found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckoutResultData'
+                $ref: '#/components/schemas/Basket'
+        401:
+          description: Authentication required (missing or invalid token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Access forbidden – basket does not belong to the authenticated user.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+
         404:
-          description: Checkout result not found.
+          description: Basket not found for the given ID.
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         500:
-          description: Internal server error.
+          description: Unexpected internal error while retrieving basket data.
           content:
             application/problem+json:
               schema:
@@ -163,10 +182,9 @@ components:
           type: string
           description: Product category/type.
 
-    CheckoutResultData:
+    Basket:
       type: object
       required:
-        - order_id
         - user_id
         - items
         - total_price
@@ -174,10 +192,6 @@ components:
         - reservation_status
         - completed
       properties:
-        order_id:
-          type: string
-          format: uuid
-          description: Order ID assigned after checkout completion.
         user_id:
           type: string
           format: uuid
