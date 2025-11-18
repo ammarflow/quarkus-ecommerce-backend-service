@@ -10,23 +10,28 @@ info:
   version: "1.0"
 
 paths:
-  ## Produkt-Ressource: /products
   /products:
     get:
       tags:
         - Product Service
-      summary: Alle verfügbaren Produkte abrufen
+      summary: Get all available products
       operationId: getProducts
-      description: Gibt eine Liste aller verfügbaren Produkte im Webshop zurück.
+      description: Returns a list of all available products in the webshop.
       responses:
         200:
-          description: Erfolgreich. Liste von Produkten wird zurückgegeben.
+          description: Success. List of products is returned.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductList'
+        503:
+          description: Database connection failed.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Fehler
+          description: Unexpected error.
           content:
             "application/problem+json":
               schema:
@@ -35,9 +40,9 @@ paths:
     post:
       tags:
         - Product Service
-      summary: Neues Produkt erstellen (Nur Admin)
+      summary: Create new product (Admin only)
       operationId: addProduct
-      description: Erstellt ein neues Produkt und fügt es dem Bestand hinzu. Nur für Nutzer mit Admin-Rechten zugelassen.
+      description: Creates a new product and adds it to the inventory. Only allowed for users with admin privileges.
       security:
         - BearerAuth: [ ]
       requestBody:
@@ -48,28 +53,49 @@ paths:
               $ref: '#/components/schemas/NewProduct'
       responses:
         201:
-          description: Produkt erfolgreich erstellt. Die erstellte Ressource.
+          description: Product successfully created. The created resource.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Product'
+        400:
+          description: Invalid input (e.g. negative price).
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Not authenticated.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         403:
-          description: Nicht autorisiert (Admin-Rolle fehlt).
+          description: Not authorized (Admin role missing).
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Database connection failed.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Fehler
+          description: Unexpected error.
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
-  ## Reservierungs-Ressource: /reservations
   /reservations:
     post:
       tags:
         - Reservation Management
-      summary: Bestand reservieren
+      summary: Reserve stock
       operationId: reserveProducts
-      description: Reserviert den Produktbestand für die gegebenen Warenkorb-Artikel. Die Reservierung reduziert den verfügbaren Bestand.
+      description: Reserves the product stock for the given cart items. The reservation reduces the available stock.
       security:
         - BearerAuth: [ ]
       requestBody:
@@ -80,73 +106,102 @@ paths:
               $ref: '#/components/schemas/CartItems'
       responses:
         200:
-          description: Reservierung erfolgreich. IDs der erzeugten Reservierungen werden zurückgegeben.
+          description: Reservation successful. IDs of the generated reservations are returned.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReservationIds'
         400:
-          description: Reservierung nicht möglich (z.B. nicht genügend Bestand für eine oder mehrere Positionen).
+          description: Reservation not possible (e.g. insufficient stock).
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Database connection failed.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Fehler
+          description: Unexpected error.
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
-  ## Bestätigungs-Aktion: /reservations/{reservation_id}/confirm
-  /reservations/{reservation_id}/confirmations:
-    post:
+  /reservations/{reservation_id}:
+    patch:
       tags:
         - Reservation Management
-      summary: Reservierung bestätigen und Bestand buchen
+      summary: Confirm reservation and book stock
       operationId: confirmReservation
-      description: Bestätigt eine einzelne, temporäre Reservierung und bucht den Bestand permanent ab. Wird vom Order Service nach erfolgreicher Zahlung aufgerufen.
+      description: Confirms a single, temporary reservation. Called by the Order Service after successful payment.
       parameters:
         - name: reservation_id
           in: path
           required: true
           schema:
             type: string
-          description: Eindeutige ID der zu bestätigenden Reservierung.
+            format: uuid
+          description: Unique ID of the reservation to be confirmed.
       security:
         - BearerAuth: [ ]
       responses:
         200:
-          description: Bestätigung erfolgreich.
+          description: Confirmation successful.
         404:
-          description: Reservierung nicht gefunden.
+          description: Reservation not found.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Database connection failed.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Fehler
+          description: Unexpected error.
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
-  ## Lösch-Aktion: /reservations/{reservation_id}
-  /reservations/{reservation_id}:
     delete:
       tags:
         - Reservation Management
-      summary: Reservierung stornieren und aufheben
+      summary: Cancel reservation
       operationId: deleteReservation
-      description: Löscht eine Reservierung und gibt den reservierten Bestand frei (z.B. nach Stornierung einer Order oder bei Checkout-Fehler).
+      description: Deletes a reservation and releases the reserved stock (e.g. after order cancellation).
       parameters:
         - name: reservation_id
           in: path
           required: true
           schema:
             type: string
-          description: Eindeutige ID der zu löschenden Reservierung.
+            format: uuid
+          description: Unique ID of the reservation to be deleted.
       security:
         - BearerAuth: [ ]
       responses:
         204:
-          description: Löschung erfolgreich. Kein Inhalt zurückgegeben.
+          description: Cancellation successful. No content returned.
         404:
-          description: Reservierung nicht gefunden.
+          description: Reservation not found.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Database connection failed.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Fehler
+          description: Unexpected error.
           content:
             "application/problem+json":
               schema:
@@ -162,18 +217,19 @@ components:
   schemas:
     ProductList:
       type: object
-      description: Container-Objekt, das eine Liste aller Produkte enthält.
+      description: Container object containing a list of all products.
       required:
         - items
       properties:
         items:
           type: array
-          description: Die Liste der verfügbaren Produkte im Webshop.
+          description: The list of available products in the webshop.
           items:
             $ref: '#/components/schemas/Product'
+
     Product:
       type: object
-      description: Repräsentiert die vollständige Produktinformation, wie sie im Product Service gespeichert ist.
+      description: Represents the full product information as stored in the Product Service.
       required:
         - id
         - name
@@ -184,33 +240,39 @@ components:
         id:
           type: string
           format: uuid
-          description: Eindeutige, vom Service generierte Produkt-ID.
+          description: Unique product ID generated by the service.
           readOnly: true
         name:
           type: string
-          description: Name des Produkts.
+          minLength: 1
+          maxLength: 255
+          description: Name of the product.
         price:
           type: number
           format: double
-          description: Verkaufspreis des Produkts.
+          minimum: 0
+          description: Selling price of the product (must not be negative).
         product_type:
-                      type: string
-                      description: Art des Produkts (z.B. HUNDEFUTTER, KATZENFUTTER, VOGELFUTTER).
-                      example: HUNDEFUTTER
+          type: string
+          description: Type of the product (e.g. DOG_FOOD, CAT_FOOD).
+          example: DOG_FOOD
         stock:
           type: integer
           format: int32
-          description: Aktuell verfügbarer Bestand.
+          minimum: 0
+          description: Currently available stock.
         short_description:
           type: string
-          description: Kurze Beschreibung für die Produktübersicht.
+          maxLength: 500
+          description: Short description for the product overview.
         long_description:
           type: string
-          description: Ausführliche Beschreibung des Produkts.
+          maxLength: 4000
+          description: Detailed description of the product.
 
     NewProduct:
       type: object
-      description: Datenstruktur zum Erstellen eines neuen Produkts (enthält keine ID, da diese generiert wird).
+      description: Data structure for creating a new product.
       required:
         - name
         - price
@@ -221,65 +283,68 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-          description: Name des neuen Produkts.
+          description: Name of the new product.
         price:
           type: number
           format: double
           minimum: 0
-          description: Verkaufspreis des neuen Produkts.
+          description: Selling price of the new product (positive).
         product_type:
-                      type: string
-                      description: Art des Produkts (z.B. HUNDEFUTTER, KATZENFUTTER, VOGELFUTTER).
-                      example: KATZENFUTTER
+          type: string
+          description: Type of the product (e.g. DOG_FOOD, CAT_FOOD).
+          example: DOG_FOOD
         stock:
           type: integer
           format: int32
           minimum: 0
-          description: Anfänglicher Bestand beim Erstellen des Produkts.
+          description: Initial stock when creating the product.
         short_description:
           type: string
-          description: Kurze Beschreibung für die Produktübersicht.
+          maxLength: 500
+          description: Short description for the product overview.
         long_description:
           type: string
-          description: Ausführliche Beschreibung des Produkts.
-
+          maxLength: 4000
+          description: Detailed description of the product.
     CartItems:
       type: object
-      description: Container für die Liste der Warenkorb-Artikel, die reserviert werden sollen.
+      description: Container for the list of cart items.
       required:
         - items
       properties:
         items:
           type: array
-          description: Die einzelnen Artikel mit Produkt-ID und gewünschter Menge.
+          description: The individual items with product ID and desired quantity.
           items:
             $ref: '#/components/schemas/CartItem'
 
     CartItem:
       type: object
-      description: Ein einzelner Artikel, der zur Bestandsreservierung gesendet wird.
+      description: A single item for stock reservation.
       required:
         - product_id
         - quantity
       properties:
         product_id:
           type: string
-          description: ID des zu reservierenden Produkts.
+          format: uuid
+          description: ID of the product to be reserved.
         quantity:
           type: integer
           format: int32
           minimum: 1
-          description: Gewünschte Menge des Produkts.
+          description: Desired quantity of the product (must be at least 1).
 
     ReservationIds:
       type: object
-      description: Container für die IDs der erzeugten/zu bearbeitenden Reservierungen.
+      description: Container for the generated reservation IDs.
       required:
         - ids
       properties:
         ids:
           type: array
-          description: Eine Liste eindeutiger IDs, die eine Reservierung repräsentieren.
+          description: A list of unique IDs representing a reservation.
           items:
             type: string
-            description: Eindeutige ID einer Produkt-Reservierung.
+            format: uuid
+            description: Unique ID of a product reservation.
