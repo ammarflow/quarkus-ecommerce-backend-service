@@ -279,8 +279,10 @@ components:
       properties:
         payment_id:
           type: string
+          format: uuid
         user_id:
           type: string
+          format: uuid
         amount:
           type: number
           format: double
@@ -301,10 +303,11 @@ components:
         type: object
         properties:
           order_id:
-            type: integer
-            format: int64
+            type: string
+            format: uuid
           customer_id:
             type: string
+            format: uuid
           revenue:
             type: number
             format: double
