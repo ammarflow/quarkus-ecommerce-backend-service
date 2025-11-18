@@ -3,55 +3,165 @@ info:
   title: E-Commerce Order API
   description: This is the API documentation of the Order service.
   contact:
-    name: Dako Student Team X
-    email: dako-student@hm.edu
+    name: Amar Zildzic Team 14
+    email: a.zildzic@hm.edu
     url: http://localhost:8084
   x-audience: external-public
   version: "1.0"
 paths:
-  /hello-resources:
+  /orders:
     get:
+      summary: Retrieve user orders
+      description: Returns a list of all orders for the currently authenticated user.
       tags:
         - Order Service
-      operationId: helloWorld
-      parameters:
-        - name: first_name
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: last_name
-          in: query
-          required: true
-          schema:
-            type: string
-
+      operationId: getOrders
       responses:
         200:
-          description: default response
+          description: Successfully retrieved the list of orders.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HelloWorldData'
-        default:
-          description: Bad request
+                $ref: '#/components/schemas/Order'
+        401:
+          description: Unauthorized (Token missing or invalid).
           content:
-            "application/problem+json":
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Order not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: An unexpected error occurred on the server.
+          content:
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
+  /orders/{orderId}:
+    delete:
+      summary: Cancel an order
+      description: Cancels the order with the given ID if it belongs to the user.
+      tags:
+        - Order Service
+      operationId: cancelOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: The ID of the order to cancel.
+          schema:
+            type: string
+      responses:
+        204:
+          description: Order successfully cancelled (no content returned).
+        401:
+          description: Unauthorized (Token missing or invalid)
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Forbidden (User is not the owner of the order).
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Order not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        409:
+          description: Conflict (Order cannot be cancelled, e.g. already shipped).
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        500:
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: An unexpected error occurred on the server.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 components:
   securitySchemes:
-    BearerAuth:
+    bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT
   schemas:
-    HelloWorldData:
+    Order:
       type: object
       properties:
-        first_name:
+        user_id:
           type: string
-        last_name:
+          format: uuid
+        order_id:
           type: string
+          description: Unique ID of the order.
+          format: uuid
+        order_total_price:
+          type: number
+          format: double
+          description: Total price of the order.
+        items:
+          type: array
+          description: List of items in this order.
+          items:
+            $ref: '#/components/schemas/OrderItem'
+      required:
+        - order_id
+        - order_total_price
+        - items
+    OrderItem:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        product_name:
+          type: string
+        price_per_item:
+          type: number
+          format: double
+        line_total_price:
+          type: number
+          format: double
+          description: Total price for this item position (price * quantity).
+        short_description:
+          type: string
+        long_description:
+          type: string
+        product_type:
+          type: string
+          description: Product category
+        quantity:
+          type: integer
+          format: int32
+          description: The number of units.
+      required:
+        - product_name
+        - quantity
+        - price_per_item
+        - product_id
+        - line_total_price
 security:
-  - BearerAuth: [ ]
+  - bearerAuth: []
