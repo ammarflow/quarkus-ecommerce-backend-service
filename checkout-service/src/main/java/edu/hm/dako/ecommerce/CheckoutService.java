@@ -2,11 +2,12 @@ package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.model.Cart;
-import edu.hm.dako.model.CheckoutResult;
+import edu.hm.dako.model.CheckoutResultData;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
@@ -55,12 +56,12 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     @Override
-    public CheckoutResult getCheckoutResult(Long orderId, String authorizationHeaderValue) {
+    public CheckoutResultData getCheckoutResultData(UUID orderId, String authorizationHeaderValue) {
         return null;
     }
 
     @Override
-    public CheckoutResult initiateCheckout(Cart cart, String authorizationHeaderValue) {
+    public CheckoutResultData initiateCheckout(Cart cart, String authorizationHeaderValue) {
         return null;
     }
 

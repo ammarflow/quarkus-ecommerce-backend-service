@@ -32,7 +32,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckoutResult'
+                $ref: '#/components/schemas/CheckoutResultData'
         400:
           description: Invalid basket or missing fields.
           content:
@@ -73,7 +73,7 @@ paths:
         an order after the checkout event has been emitted.
       tags:
         - Checkout Service
-      operationId: getCheckoutResult
+      operationId: getCheckoutResultData
       parameters:
         - name: order_id
           in: path
@@ -87,7 +87,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckoutResult'
+                $ref: '#/components/schemas/CheckoutResultData'
         404:
           description: Checkout result not found.
           content:
@@ -163,7 +163,7 @@ components:
           type: string
           description: Product category/type.
 
-    CheckoutResult:
+    CheckoutResultData:
       type: object
       required:
         - order_id
