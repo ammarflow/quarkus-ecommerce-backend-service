@@ -69,7 +69,7 @@ paths:
         - Reservation Management
       summary: Bestand reservieren
       operationId: reserveProducts
-      description: Reserviert den Produktbestand für die gegebenen Warenkorb-Artikel. Die Reservierung reduziert den verfügbaren Bestand (Stock).
+      description: Reserviert den Produktbestand für die gegebenen Warenkorb-Artikel. Die Reservierung reduziert den verfügbaren Bestand.
       security:
         - BearerAuth: [ ]
       requestBody:
@@ -183,6 +183,7 @@ components:
       properties:
         id:
           type: string
+          format: uuid
           description: Eindeutige, vom Service generierte Produkt-ID.
           readOnly: true
         name:
@@ -218,10 +219,13 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
           description: Name des neuen Produkts.
         price:
           type: number
           format: double
+          minimum: 0
           description: Verkaufspreis des neuen Produkts.
         product_type:
                       type: string
