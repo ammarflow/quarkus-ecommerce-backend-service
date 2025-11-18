@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
@@ -62,22 +63,22 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     @Override
-    public void cancelPayment(String authorization, Long orderId, String authorizationHeaderValue) {
+    public void cancelPayment(UUID orderId, String authorizationHeaderValue) {
 
     }
 
     @Override
-    public void createPayment(String authorization, Payment payment, String authorizationHeaderValue) {
+    public void createPayment(Payment payment, String authorizationHeaderValue) {
 
     }
 
     @Override
-    public Balance getBalance(String authorization, String authorizationHeaderValue) {
+    public Balance getBalance(String authorizationHeaderValue) {
         return null;
     }
 
     @Override
-    public Payment getPayment(String authorization, Long orderId, String authorizationHeaderValue) {
+    public Payment getPayment(UUID orderId, String authorizationHeaderValue) {
         return null;
     }
 
