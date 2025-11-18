@@ -65,6 +65,12 @@ paths:
       responses:
         204:
           description: Order successfully cancelled (no content returned).
+        400:
+          description: Invalid Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
           description: Unauthorized (Token missing or invalid)
           content:
