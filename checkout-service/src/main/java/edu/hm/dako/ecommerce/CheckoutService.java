@@ -1,13 +1,13 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
-import edu.hm.dako.model.HelloWorldData;
+import edu.hm.dako.model.Cart;
+import edu.hm.dako.model.CheckoutResultData;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
-import java.util.logging.Level;
+import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
@@ -26,24 +26,24 @@ public class CheckoutService implements CheckoutServiceApi {
     @Inject
     private DBService dbService;
 
-    @Override
-    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
+    // @Override
+    // public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
+    // validateToken(authorizationHeaderValue);
 
-        // TODO implement services
-        HelloWorldData helloWorldData = new HelloWorldData();
+    //  TODO implement services
+    //  HelloWorldData helloWorldData = new HelloWorldData();
 
-        // set firstname passed by the client as query parameter to the response body
-        helloWorldData.setFirstName(firstName);
-        // set lastname passed by the client as query parameter to the response body
-        helloWorldData.setLastName(lastName);
+    //  set firstname passed by the client as query parameter to the response body
+    //    helloWorldData.setFirstName(firstName);
+    //  set lastname passed by the client as query parameter to the response body
+    //     helloWorldData.setLastName(lastName);
 
-        handlePersistenceIfRequired(helloWorldData);
+    //  handlePersistenceIfRequired(helloWorldData);
 
-        sendMessage(helloWorldData);
+    //  sendMessage(helloWorldData);
 
-        return helloWorldData;
-    }
+    //  return helloWorldData;
+//   }
 
     private void validateToken(final String authorizationHeaderValue) {
         // ApiClient apiClient = new ApiClient();
@@ -55,23 +55,32 @@ public class CheckoutService implements CheckoutServiceApi {
         //authenticationServiceApi.validate(token); -- once possible
     }
 
-    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
-        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
-                + helloWorldData.getLastName());
-
-        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
-
-        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
-
-        // removing an entity dbService.removeEntity(testEntity);
-        // getting a specific entity dbService.getEntity(2l);
+    @Override
+    public CheckoutResultData getCheckoutResultData(UUID orderId, String authorizationHeaderValue) {
+        return null;
     }
 
-    private void sendMessage(final HelloWorldData helloWorldData) {
-        try {
-            kafkaService.publishEvent(helloWorldData);
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not publish cloud event " + e.getMessage(), e);
-        }
+    @Override
+    public CheckoutResultData initiateCheckout(Cart cart, String authorizationHeaderValue) {
+        return null;
     }
+
+// private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
+    // TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
+    //        + helloWorldData.getLastName());
+
+    // LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
+
+    // LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
+
+    // removing an entity dbService.removeEntity(testEntity);
+    // getting a specific entity dbService.getEntity(2l);
+// }
+
+// private void sendMessage(final HelloWorldData helloWorldData) {
+    // try {
+    //    kafkaService.publishEvent(helloWorldData);
+    // } catch (JsonProcessingException e) {
+    //    LOGGER.log(Level.SEVERE, "Could not publish cloud event " + e.getMessage(), e);
+    // }
 }
