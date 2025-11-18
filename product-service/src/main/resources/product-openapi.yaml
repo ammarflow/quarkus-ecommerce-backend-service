@@ -306,7 +306,6 @@ components:
           type: string
           maxLength: 4000
           description: Detailed description of the product.
-
     CartItems:
       type: object
       description: Container for the list of cart items.
