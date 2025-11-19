@@ -25,7 +25,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductList'
         503:
-          description: Database connection failed.
+          description: Service not available. The read access to the product database has failed (for example connection timeout or the database is offline).
           content:
             "application/problem+json":
               schema:
@@ -59,13 +59,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
         400:
-          description: Invalid input (e.g. negative price).
+          description: Invalid input (negative price, stock is < 0, or an invalid product type was provided.).
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
-          description: Not authenticated.
+          description: Not authenticated (invalid or expired token).
           content:
             "application/problem+json":
               schema:
@@ -77,7 +77,7 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The write access to the product database has failed (the transaction could not be started or the database is offline).
           content:
             "application/problem+json":
               schema:
@@ -112,13 +112,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReservationIds'
         400:
-          description: Reservation not possible (e.g. insufficient stock).
+          description: Reservation not possible (insufficient stock for a product or if a product ID is invalid).
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The stock verification in the product database could not be performed (connection to the database was interrupted).
           content:
             "application/problem+json":
               schema:
@@ -151,13 +151,13 @@ paths:
         200:
           description: Confirmation successful.
         404:
-          description: Reservation not found.
+          description: Reservation with specified ID not found.
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The status of the reservation could not be updated in the Product Database (write error/timeout).
           content:
             "application/problem+json":
               schema:
@@ -189,13 +189,13 @@ paths:
         204:
           description: Cancellation successful. No content returned.
         404:
-          description: Reservation not found.
+          description: Reservation with specified ID not found. The reservation does not exist or has already been deleted.
           content:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The reservation could not be deleted/updated in the Product Database (DB unreachable).
           content:
             "application/problem+json":
               schema:
