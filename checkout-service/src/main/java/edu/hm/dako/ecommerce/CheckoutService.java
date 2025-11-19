@@ -1,8 +1,8 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.CheckoutServiceApi;
+import edu.hm.dako.model.Basket;
 import edu.hm.dako.model.Cart;
-import edu.hm.dako.model.CheckoutResultData;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -56,12 +56,12 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     @Override
-    public CheckoutResultData getCheckoutResultData(UUID orderId, String authorizationHeaderValue) {
+    public Basket getBasketData(UUID orderId, String authorizationHeaderValue) {
         return null;
     }
 
     @Override
-    public CheckoutResultData initiateCheckout(Cart cart, String authorizationHeaderValue) {
+    public Basket initiateCheckout(Cart cart, String authorizationHeaderValue) {
         return null;
     }
 
