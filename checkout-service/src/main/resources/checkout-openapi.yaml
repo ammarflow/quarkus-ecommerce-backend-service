@@ -12,7 +12,7 @@ info:
 paths:
   /baskets:
     post:
-      summary: Initiates the checkout process for the current shopping basket.
+      summary: Initiates the checkout process for the current shopping cart.
       description: >
         Reserves all products via Product Service, executes payment via Payment Service
         and triggers an order event. If either reservation or payment fails,
@@ -28,37 +28,31 @@ paths:
               $ref: '#/components/schemas/Cart'
       responses:
         201:
-          description: Checkout successfully completed - order created.
+          description: Checkout successfully completed - basket created.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Basket'
         400:
-          description: Invalid basket or missing required fields.
+          description: Invalid basket payload or missing required fields (e.g. empty cart_items, missing product fields).
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
-          description: Authentication required - missing or invalid token.
+          description: Authentication required - missing or invalid token (e.g. expired JWT or missing Authorization header).
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         409:
-          description: Product reservation failed due to insufficient stock or conflicting state.
+          description: Product reservation failed due to conflicting state (e.g. insufficient stock reported by Product Service).
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Unexpected internal processing error during checkout (e.g. failure handling reservation state, payment state, or event emission).
-          content:
-            "application/problem+json":
-              schema:
-                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Payment or Product Service temporarily unavailable (retry later).
+          description: Upstream dependency temporarily unavailable (e.g. Payment Service timeout, Product Service down).
           content:
             application/problem+json:
               schema:
@@ -95,7 +89,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Basket'
         401:
-          description: Authentication required (missing or invalid token).
+          description: Authentication required - missing or invalid token.
           content:
             application/problem+json:
               schema:
@@ -108,19 +102,19 @@ paths:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
         404:
-          description: Basket not found for the given ID.
+          description: Basket not found for the given ID (e.g. basket_id unknown or already deleted)
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Unexpected internal error while retrieving basket data.
+        503:
+          description: Storage or dependent service unavailable (e.g. checkout database timeout or cache server offline).
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Unexpected error.
+          description: Unexpected error occurred.
           content:
             application/problem+json:
               schema:
@@ -185,6 +179,7 @@ components:
     Basket:
       type: object
       required:
+        - basket_id
         - user_id
         - items
         - total_price
@@ -192,6 +187,10 @@ components:
         - reservation_status
         - completed
       properties:
+        basket_id:
+          type: string
+          format: uuid
+          description: Identifier of the basket.
         user_id:
           type: string
           format: uuid
@@ -210,7 +209,7 @@ components:
           enum: [ RESERVED, FAILED, CANCELED ]
         completed:
           type: boolean
-          description: Indicates whether reservation, payment and order creation succeeded.
+          description: True when reservation, payment, and order creation succeeded.
 
 security:
   - BearerAuth: [ ]
