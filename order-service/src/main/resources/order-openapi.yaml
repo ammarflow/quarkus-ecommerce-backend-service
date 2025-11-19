@@ -72,7 +72,7 @@ paths:
         204:
           description: Order successfully cancelled (no content returned).
         400:
-          description: Invalid Request
+          description: Bad Request (e.g. wrong orderID format)
           content:
             application/problem+json:
               schema:
