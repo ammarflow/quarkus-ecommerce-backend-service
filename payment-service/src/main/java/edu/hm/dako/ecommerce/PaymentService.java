@@ -24,6 +24,10 @@ public class PaymentService implements PaymentServiceApi {
 
     /**
      * In Phase 2 wird das noch angepasst.
+     *
+     * @param body wird noch beschrieben in Phase 2
+     *
+     * @param authorizationHeaderValue wird noch beschrieben in Phase 2
      */
 //    @Override
     public void keycloakWebhook(final String body, final String authorizationHeaderValue) {
