@@ -78,12 +78,13 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     @Override
-    public Payment getPayment(UUID orderId, String authorizationHeaderValue) {
+    public KeycloakWebhook201Response keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
         return null;
     }
 
     @Override
-    public KeycloakWebhook201Response keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
+    public Payment updatePayment(UUID paymentId, UpdatePaymentRequest updatePaymentRequest, String authorizationHeaderValue) {
         return null;
     }
+
 }
