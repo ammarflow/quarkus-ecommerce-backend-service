@@ -1,7 +1,6 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.ProductServiceApi;
-import edu.hm.dako.model.*;
 import edu.hm.dako.model.Product;
 import edu.hm.dako.model.ProductList;
 import jakarta.enterprise.context.ApplicationScoped;
