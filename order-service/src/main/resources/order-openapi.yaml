@@ -72,7 +72,7 @@ paths:
         204:
           description: Order successfully cancelled (no content returned).
         400:
-          description: Invalid Request
+          description: Bad Request (e.g. wrong orderID format)
           content:
             application/problem+json:
               schema:
@@ -154,10 +154,6 @@ components:
         price_per_item:
           type: number
           format: double
-        line_total_price:
-          type: number
-          format: double
-          description: Total price for this item position (price * quantity).
         short_description:
           type: string
         long_description:
@@ -174,6 +170,5 @@ components:
         - quantity
         - price_per_item
         - product_id
-        - line_total_price
 security:
   - bearerAuth: []
