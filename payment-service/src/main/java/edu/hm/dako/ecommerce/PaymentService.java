@@ -22,6 +22,9 @@ public class PaymentService implements PaymentServiceApi {
     @Inject
     private DBService dbService;
 
+    /**
+     * In Phase 2 wird das noch angepasst.
+     */
 //    @Override
     public void keycloakWebhook(final String body, final String authorizationHeaderValue) {
         LOGGER.info("webhook: " + body);
