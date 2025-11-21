@@ -45,6 +45,8 @@ public class CheckoutService implements CheckoutServiceApi {
     //  return helloWorldData;
 //   }
 
+    //
+
     private void validateToken(final String authorizationHeaderValue) {
         // ApiClient apiClient = new ApiClient();
         // apiClient.setBasePath("http://localhost:8081");
