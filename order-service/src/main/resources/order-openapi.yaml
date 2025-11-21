@@ -8,6 +8,7 @@ info:
     url: http://localhost:8084
   x-audience: external-public
   version: "1.0"
+
 paths:
   /orders:
     get:
