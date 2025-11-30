@@ -3,7 +3,7 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.model.Basket;
-import edu.hm.dako.model.Cart;
+import edu.hm.dako.model.BasketEvent;
 import edu.hm.dako.model.Problem;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -12,8 +12,6 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -50,7 +48,7 @@ public class CheckoutService implements CheckoutServiceApi {
 
     @Transactional
     @Override
-    public Basket initiateCheckout(Cart cart, String authorizationHeaderValue) {
+    public Basket initiateCheckout(Basket basket, String authorizationHeaderValue) {
         // 1. Token validieren (Durch die Hilfsmethoden unten und davor Bearer-Token Vergleich mit ungleich null etc.)
 
         // 2. Neue Leere Datenbankzeile aufmachen (em.persist)
@@ -65,7 +63,6 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     // Authentifizierung
-
     private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
         return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
     }
@@ -95,12 +92,9 @@ public class CheckoutService implements CheckoutServiceApi {
     // removing an entity dbService.removeEntity(basketEntity);
     // getting a specific entity dbService.getEntity(2l);
 // }
-    private void sendMessage(final UUID basketId) {
-        Map<String, Object> event = new HashMap<>();
-        event.put("basketId", basketId);
-        event.put("eventType", "created");
+    private void sendMessage(final BasketEvent basketEvent) {
         try {
-            kafkaService.publishEvent(event);
+            kafkaService.publishEvent(basketEvent);
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not publish cloud event " + e.getMessage(), e);
         }

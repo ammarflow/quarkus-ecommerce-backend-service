@@ -25,7 +25,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Cart'
+              $ref: '#/components/schemas/Basket'
       responses:
         201:
           description: Checkout successfully completed - basket created.
@@ -95,7 +95,7 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         403:
-          description: Access forbidden – basket does not belong to the authenticated user.
+          description: Access forbidden – the provided token does not belong to the Order Service.
           content:
             application/problem+json:
               schema:
@@ -108,7 +108,7 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Storage or dependent service unavailable (e.g. checkout database timeout or cache server offline).
+          description: Storage or dependent service unavailable (e.g. checkout database timeout or Product/Payment Service unavailable).
           content:
             application/problem+json:
               schema:
@@ -128,88 +128,69 @@ components:
       bearerFormat: JWT
 
   schemas:
-    Cart:
-      type: object
-      required:
-        - cart_items
-      properties:
-        cart_items:
-          type: array
-          items:
-            $ref: '#/components/schemas/CartItem'
-
-    CartItem:
-      type: object
-      required:
-        - amount
-        - product
-      properties:
-        amount:
-          type: integer
-          format: int32
-          minimum: 1
-          description: Quantity of the product.
-        product:
-          $ref: '#/components/schemas/Product'
-
-    Product:
-      type: object
-      required:
-        - product_id
-        - name
-        - price
-      properties:
-        product_id:
-          type: string
-          format: uuid
-          description: Product identifier.
-        name:
-          type: string
-        price:
-          type: number
-          format: double
-        short_desc:
-          type: string
-        description:
-          type: string
-        product_type:
-          type: string
-          description: Product category/type.
-
     Basket:
       type: object
+      description: Represents input and output structure of a basket.
       required:
-        - basket_id
-        - user_id
-        - items
-        - total_price
-        - payment_status
-        - reservation_status
-        - completed
+        - basket_items
       properties:
         basket_id:
           type: string
           format: uuid
           description: Identifier of the basket.
+          readOnly: true
         user_id:
           type: string
           format: uuid
-        items:
+          description: UUID of the user owning the basket.
+          readOnly: true
+        basket_items:
           type: array
+          description: List of items included in this basket.
           items:
-            $ref: '#/components/schemas/CartItem'
+            $ref: '#/components/schemas/BasketItem'
         total_price:
           type: number
           format: double
-        payment_status:
+          readOnly: true
+        payment_id:
           type: string
-          enum: [ PAID,FAILED ]
-        reservation_status:
+          format: uuid
+          description: Identifier of the payment created by the Payment Service.
+          readOnly: true
+        reservation_id:
           type: string
-          enum: [ RESERVED, FAILED, CANCELED ]
-        completed:
-          type: boolean
-          description: True when reservation, payment, and order creation succeeded.
+          format: uuid
+          description: Identifier of the reservation created by the Product Service.
+          readOnly: true
+
+    BasketItem:
+      type: object
+      description: Represents a single product entry within a basket.
+      required:
+        - amount
+        - product_id
+      properties:
+        amount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Quantity of the product (must be at least 1).
+        product_id:
+          type: string
+          format: uuid
+          description: ID of the product to be reserved.
+
+    BasketEvent:
+      type: object
+      description: Event sent to the Order Service when a new basket has been created.
+      required:
+        - basket_id
+      properties:
+        basket_id:
+          type: string
+          format: uuid
+          description: Identifier of the newly created basket.
 
 security:
   - BearerAuth: [ ]

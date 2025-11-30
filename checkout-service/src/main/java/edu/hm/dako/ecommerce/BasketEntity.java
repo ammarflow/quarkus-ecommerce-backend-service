@@ -19,7 +19,6 @@ public class BasketEntity {
     private double totalPrice;
     private String paymentStatus;
     private String reservationStatus;
-    private boolean completed;
 
     private List<BasketItemEntity> items;
 
@@ -65,14 +64,6 @@ public class BasketEntity {
 
     public void setReservationStatus(String reservationStatus) {
         this.reservationStatus = reservationStatus;
-    }
-
-    public boolean isCompleted() {
-        return completed;
-    }
-
-    public void setCompleted(boolean completed) {
-        this.completed = completed;
     }
 
     @OneToMany(mappedBy = "basket", cascade = CascadeType.ALL, orphanRemoval = true)
