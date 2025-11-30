@@ -64,5 +64,8 @@ public class OrderItemEntity {
     public void setProductType(String productType) {
         this.productType = productType;
     }
+
+    public void setOrder(OrderEntity orderEntity) {
+    }
 }
 

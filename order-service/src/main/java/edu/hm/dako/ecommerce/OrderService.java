@@ -71,7 +71,7 @@ public class OrderService implements OrderServiceApi {
     }
 
     @Override
-    public Order getOrders(String authorizationHeaderValue) {
+    public GetOrders200Response getOrders(String authorizationHeaderValue) {
         return null;
     }
 }

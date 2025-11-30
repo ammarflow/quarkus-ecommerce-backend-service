@@ -9,17 +9,23 @@ import java.util.List;
 @Entity
 @Table(name = "orders")
 public class OrderEntity {
-
+    @Id
+    @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
+    @GeneratedValue(generator = "orderSeq")
     private Long userId;
     private String publicOrderId;
     private String totalAmount;
     private String paymentId;
     private String reservationId;
-    private List<OrderItem> items = new ArrayList<>();
 
-    @Id
-    @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
-    @GeneratedValue(generator = "orderSeq")
+//    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    private List<OrderItemEntity> items = new ArrayList<>();
+
+//    public void addItem(OrderItemEntity item) {
+//        this.items.add(item);
+//        item.setOrder(this);
+//    }
+
     public Long getId() {
         return userId;
     }
@@ -60,11 +66,11 @@ public class OrderEntity {
         this.reservationId = reservationId;
     }
 
-    public List<OrderItem> getItems() {
+    public List<OrderItemEntity> getItems() {
         return items;
     }
 
-    public void setItems(List<OrderItem> items) {
+    public void setItems(List<OrderItemEntity> items) {
         this.items = items;
     }
 }
