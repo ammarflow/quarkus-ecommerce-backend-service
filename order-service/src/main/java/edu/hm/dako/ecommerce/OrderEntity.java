@@ -1,22 +1,16 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.model.OrderItem;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.SequenceGenerator;
+import jakarta.persistence.*;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * This is an example of how a database entity (which represents a database table) can be defined.
- * If you want to use database persistence, this entity needs to be modified to your needs.
- */
 @Entity
+@Table(name = "orders")
 public class OrderEntity {
 
-    private Long id;
+    private Long userId;
     private String publicOrderId;
     private String totalAmount;
     private String paymentId;
@@ -27,11 +21,11 @@ public class OrderEntity {
     @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
     @GeneratedValue(generator = "orderSeq")
     public Long getId() {
-        return id;
+        return userId;
     }
 
     public void setId(final Long id) {
-        this.id = id;
+        this.userId = id;
     }
 
     public String getPublicOrderId() {

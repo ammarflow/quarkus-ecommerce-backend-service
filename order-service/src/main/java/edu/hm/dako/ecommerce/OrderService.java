@@ -3,9 +3,11 @@ package edu.hm.dako.ecommerce;
 import edu.hm.dako.OrderServiceApi;
 // import edu.hm.dako.model.HelloWorldData;
 import edu.hm.dako.model.*;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.WebApplicationException;
 
 import java.util.logging.Logger;
 
@@ -20,6 +22,9 @@ public class OrderService implements OrderServiceApi {
 
     @Inject
     private DBService dbService;
+
+    @Inject
+    private SecurityIdentity identity;
 
 //    @Override
 //    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
@@ -52,13 +57,12 @@ public class OrderService implements OrderServiceApi {
 //        // getting a specific entity dbService.getEntity(2l);
 //    }
 
-    private void validateToken(final String authorizationHeaderValue) {
-        //ApiClient apiClient = new ApiClient();
-        //apiClient.setBasePath("http://localhost:8081");
-        //AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
-        LOGGER.info("Need to validate token " + authorizationHeaderValue);
-        //extract token fromauthorizationHeaderValue
-        //authenticationServiceApi.validate(token); --once possible
+    private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
+        return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
+    }
+
+    private boolean verifyThatUserIsInRole(final String roleName) {
+        return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 
     @Override
