@@ -1,8 +1,6 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.ProductServiceApi;
-import edu.hm.dako.model.*;
-import edu.hm.dako.model.NewProduct;
 import edu.hm.dako.model.Product;
 import edu.hm.dako.model.ProductList;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -67,7 +65,7 @@ public class ProductService implements ProductServiceApi {
     }
 
     @Override
-    public Product addProduct(NewProduct newProduct, String authorizationHeaderValue) {
+    public Product addProduct(Product product, String authorizationHeaderValue) {
         return null;
     }
 

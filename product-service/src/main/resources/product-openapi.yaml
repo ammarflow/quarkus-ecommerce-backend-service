@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: E-Commerce Product API
-  description: API documentation of the Product Service for Pet Food, responsible for managing product data and reservations.
+  description: API documentation of the Product Service for Pet Food.
   contact:
     name: Ammar El Sadig
     email: ammar.el0@hm.edu
@@ -25,15 +25,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductList'
         503:
-          description: Database connection failed.
+          description: Service not available. The read access to the product database has failed (for example connection timeout or the database is offline).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
           description: Unexpected error.
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -43,14 +43,12 @@ paths:
       summary: Create new product (Admin only)
       operationId: addProduct
       description: Creates a new product and adds it to the inventory. Only allowed for users with admin privileges.
-      security:
-        - BearerAuth: [ ]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewProduct'
+              $ref: '#/components/schemas/Product'
       responses:
         201:
           description: Product successfully created. The created resource.
@@ -59,33 +57,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
         400:
-          description: Invalid input (e.g. negative price).
+          description: Invalid input (negative price, stock is < 0, or an invalid product type was provided.).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
-          description: Not authenticated.
+          description: Not authenticated (invalid or expired token).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         403:
           description: Not authorized (Admin role missing).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The write access to the product database has failed (the transaction could not be started or the database is offline).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
           description: Unexpected error.
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -96,8 +94,6 @@ paths:
       summary: Reserve stock
       operationId: reserveProducts
       description: Reserves the product stock for the given cart items. The reservation reduces the available stock.
-      security:
-        - BearerAuth: [ ]
       requestBody:
         required: true
         content:
@@ -105,28 +101,40 @@ paths:
             schema:
               $ref: '#/components/schemas/CartItems'
       responses:
-        200:
+        201:
           description: Reservation successful. IDs of the generated reservations are returned.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReservationIds'
+                $ref: '#/components/schemas/ReservationId'
         400:
-          description: Reservation not possible (e.g. insufficient stock).
+          description: Reservation not possible (insufficient stock for a product or if a product ID is invalid).
           content:
-            "application/problem+json":
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        401:
+          description: Not authenticated. The Authorization header is missing, empty, or contains an invalid/expired token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Not authorized. The token is valid, but the caller lacks the necessary permissions (e.g. 'checkout-service' role) to reserve stock.
+          content:
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The stock verification in the product database could not be performed (connection to the database was interrupted).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
           description: Unexpected error.
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -145,27 +153,44 @@ paths:
             type: string
             format: uuid
           description: Unique ID of the reservation to be confirmed.
-      security:
-        - BearerAuth: [ ]
+      requestBody:
+        required: true
+        description: The new status for the reservation.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationStatusUpdate'
       responses:
         200:
           description: Confirmation successful.
-        404:
-          description: Reservation not found.
+        401:
+          description: Not authenticated. The Authorization header is missing, empty, or contains an invalid/expired token.
           content:
-            "application/problem+json":
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Not authorized. The token is valid, but the caller (e.g. a regular user) lacks the necessary permissions (e.g. 'order-service' role) to confirm a reservation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Reservation with specified ID not found.
+          content:
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The status of the reservation could not be updated in the Product Database (write error/timeout).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
           description: Unexpected error.
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -174,7 +199,7 @@ paths:
         - Reservation Management
       summary: Cancel reservation
       operationId: deleteReservation
-      description: Deletes a reservation and releases the reserved stock (e.g. after order cancellation).
+      description: Deletes a reservation and releases the reserved stock (for example after order cancellation).
       parameters:
         - name: reservation_id
           in: path
@@ -183,27 +208,37 @@ paths:
             type: string
             format: uuid
           description: Unique ID of the reservation to be deleted.
-      security:
-        - BearerAuth: [ ]
       responses:
-        204:
+        200:
           description: Cancellation successful. No content returned.
-        404:
-          description: Reservation not found.
+        401:
+          description: Not authenticated. The Authorization header is missing, empty, or contains an invalid/expired token.
           content:
-            "application/problem+json":
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Not authorized. The token is valid, but the caller lacks the necessary permissions (e.g. 'order-service' role) to cancel a reservation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        404:
+          description: Reservation with specified ID not found. The reservation does not exist or has already been deleted.
+          content:
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Database connection failed.
+          description: Service unavailable. The reservation could not be deleted/updated in the Product Database (DB unreachable).
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
           description: Unexpected error.
           content:
-            "application/problem+json":
+            application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
@@ -217,7 +252,7 @@ components:
   schemas:
     ProductList:
       type: object
-      description: Container object containing a list of all products.
+      description: Returns a list of all products.
       required:
         - items
       properties:
@@ -236,6 +271,8 @@ components:
         - price
         - product_type
         - stock
+        - short_description
+        - description
       properties:
         id:
           type: string
@@ -265,47 +302,11 @@ components:
           type: string
           maxLength: 500
           description: Short description for the product overview.
-        long_description:
+        description:
           type: string
           maxLength: 4000
           description: Detailed description of the product.
 
-    NewProduct:
-      type: object
-      description: Data structure for creating a new product.
-      required:
-        - name
-        - price
-        - product_type
-        - stock
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 255
-          description: Name of the new product.
-        price:
-          type: number
-          format: double
-          minimum: 0
-          description: Selling price of the new product (positive).
-        product_type:
-          type: string
-          description: Type of the product (e.g. DOG_FOOD, CAT_FOOD).
-          example: DOG_FOOD
-        stock:
-          type: integer
-          format: int32
-          minimum: 0
-          description: Initial stock when creating the product.
-        short_description:
-          type: string
-          maxLength: 500
-          description: Short description for the product overview.
-        long_description:
-          type: string
-          maxLength: 4000
-          description: Detailed description of the product.
     CartItems:
       type: object
       description: Container for the list of cart items.
@@ -335,16 +336,28 @@ components:
           minimum: 1
           description: Desired quantity of the product (must be at least 1).
 
-    ReservationIds:
+    ReservationId:
       type: object
-      description: Container for the generated reservation IDs.
+      description: Container for the generated reservation ID.
       required:
-        - ids
+        - reservation_id
       properties:
-        ids:
-          type: array
-          description: A list of unique IDs representing a reservation.
-          items:
-            type: string
-            format: uuid
-            description: Unique ID of a product reservation.
+        reservation_id:
+          type: string
+          format: uuid
+          description: The unique ID representing the created reservation.
+
+    ReservationStatusUpdate:
+      type: object
+      description: Payload to update the reservation status.
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: The new status of the reservation.
+          x-extensible-enum:
+            - CONFIRMED
+
+security:
+  - BearerAuth: [ ]

@@ -22,6 +22,13 @@ public class PaymentService implements PaymentServiceApi {
     @Inject
     private DBService dbService;
 
+    /**
+     * In Phase 2 wird das noch angepasst.
+     *
+     * @param body wird noch beschrieben in Phase 2
+     *
+     * @param authorizationHeaderValue wird noch beschrieben in Phase 2
+     */
 //    @Override
     public void keycloakWebhook(final String body, final String authorizationHeaderValue) {
         LOGGER.info("webhook: " + body);
@@ -78,12 +85,13 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     @Override
-    public Payment getPayment(UUID orderId, String authorizationHeaderValue) {
+    public KeycloakWebhook201Response keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
         return null;
     }
 
     @Override
-    public KeycloakWebhook201Response keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
+    public Payment updatePayment(UUID paymentId, UpdatePaymentRequest updatePaymentRequest, String authorizationHeaderValue) {
         return null;
     }
+
 }

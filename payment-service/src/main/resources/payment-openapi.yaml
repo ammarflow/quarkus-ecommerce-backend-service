@@ -46,8 +46,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Internal Server Error
+        503:
+          description: Service temporarily unavailable due to database connectivity issues during user initialization
           content:
             application/problem+json:
               schema:
@@ -62,6 +62,7 @@ paths:
     post:
       tags:
         - Payment Service
+      description: Creates a new payment transaction for the given user and order
       operationId: createPayment
       requestBody:
         required: true
@@ -85,19 +86,13 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         409:
-          description: Payment already exists
-          content:
-            application/problem+json:
-              schema:
-                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Internal Server Error
+          description: A payment with the given order already exists
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Payment service temporarily unavailable (e.g., DB down)
+          description: Service temporarily unavailable. Payment creation could not be processed due to database downtime or unavailable dependent services
           content:
             application/problem+json:
               schema:
@@ -108,21 +103,35 @@ paths:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-  /transactions/{order_id}:
-    get:
+  /transactions/{payment_id}:
+    patch:
       tags:
         - Payment Service
-      operationId: getPayment
+      summary: Retrieve or partially update a payment
+      description: Retrieves the current payment information and allows partial updates for the specified order ID
+      operationId: updatePayment
       parameters:
-        - name: order_id
+        - name: payment_id
           in: path
           required: true
           schema:
             type: string
             format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: string
+                  format: uuid
+              required:
+                - order_id
+
       responses:
         200:
-          description: Payment found
+          description: Payment found or successfully updated
           content:
             application/json:
               schema:
@@ -139,14 +148,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Internal server error
-          content:
-            application/problem+json:
-              schema:
-                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         503:
-          description: Service temporarily unavailable
+          description: Service temporarily unavailable. Payment lookup failed due to unresponsive storage or dependent services
           content:
             application/problem+json:
               schema:
@@ -159,10 +162,11 @@ paths:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
     delete:
       tags:
-      - Payment Service
+        - Payment Service
+      description: Cancels the payment associated with the specified order ID
       operationId: cancelPayment
       parameters:
-        - name: order_id
+        - name: payment_id
           in: path
           required: true
           schema:
@@ -189,8 +193,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Internal server error
+        503:
+          description: Service temporarily unavailable. Payment cancellation could not be executed due to database unavailability or system downtime
           content:
             application/problem+json:
               schema:
@@ -202,47 +206,43 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
   /balances:
-      get:
-        tags:
-          - Payment Service
-        operationId: getBalance
-        responses:
-          200:
-            description: Current balance and related transactions
-            content:
-              application/json:
-                schema:
-                  $ref: '#/components/schemas/Balance'
-          401:
-            description: Missing or invalid authentication token
-            content:
-              application/problem+json:
-                schema:
-                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-          403:
-            description: Admin role required to access balance aggregation
-            content:
-              application/problem+json:
-                schema:
-                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-          500:
-            description: Internal server error
-            content:
-              application/problem+json:
-                schema:
-                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-          503:
-            description: Service temporarily unavailable
-            content:
-              application/problem+json:
-                schema:
-                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-          default:
-            description: Unexpected error
-            content:
-              application/problem+json:
-                schema:
-                  $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+    get:
+      tags:
+        - Payment Service
+      summary: Retrieves user balance including transactions
+      description: Retrieves the current balance including all processed transactions
+      operationId: getBalance
+      responses:
+        200:
+          description: Successfully returned the current balance and transactions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+        401:
+          description: Missing or invalid authentication token
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Admin role required to access balance aggregation
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        503:
+          description: Service temporarily unavailable because balance aggregation cannot be computed due to unavailable data sources
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        default:
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 
 components:
   securitySchemes:
@@ -264,14 +264,12 @@ components:
     Payment:
       type: object
       required:
-        - payment_id
-        - user_id
         - amount
-        - status
       properties:
         payment_id:
           type: string
           format: uuid
+          readOnly: true
         user_id:
           type: string
           format: uuid
@@ -303,5 +301,6 @@ components:
           revenue:
             type: number
             format: double
+
 security:
   - BearerAuth: [ ]
