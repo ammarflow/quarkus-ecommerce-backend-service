@@ -56,7 +56,7 @@ public class OrderItemEntity {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {this.quantity = quantity;}
+    public void setQuantity(int quantity) { this.quantity = quantity; }
 
     public String getShortDescription() {
         return shortDescription;
@@ -66,7 +66,7 @@ public class OrderItemEntity {
         this.shortDescription = shortDescription;
     }
 
-    public String getLongDescription() {return longDescription;}
+    public String getLongDescription() { return longDescription; }
 
     public void setLongDescription(String longDescription) {
         this.longDescription = longDescription;

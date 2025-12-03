@@ -37,7 +37,6 @@ public class KafkaMessageConsumer {
     public void process(final String messageData) throws JsonProcessingException, ApiException {
         LOGGER.info("Successfully received data received from Checkout " + messageData);
 
-        // Create Entity if DB Persistence should be used
         dbService.createEntity(messageData);
     }
 }

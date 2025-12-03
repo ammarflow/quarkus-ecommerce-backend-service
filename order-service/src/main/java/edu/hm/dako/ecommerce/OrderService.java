@@ -8,7 +8,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 
+import java.util.*;
 import java.util.logging.Logger;
 
 /**
@@ -26,37 +29,6 @@ public class OrderService implements OrderServiceApi {
     @Inject
     private SecurityIdentity identity;
 
-//    @Override
-//    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
-//        validateToken(authorizationHeaderValue);
-//
-//        // TODO implement services
-//        HelloWorldData helloWorldData = new HelloWorldData();
-//
-//        // set firstname passed by the client as query parameter to the response body
-//        helloWorldData.setFirstName(firstName);
-//        // set lastname passed by the client as query parameter to the response body
-//        helloWorldData.setLastName(lastName);
-//
-//        // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
-//        // to do this.
-//        handlePersistenceIfRequired(helloWorldData);
-//
-//        return helloWorldData;
-//    }
-
-//    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
-//        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
-//                + helloWorldData.getLastName());
-//
-//        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
-//
-//        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
-//
-//        // removing an entity dbService.removeEntity(testEntity);
-//        // getting a specific entity dbService.getEntity(2l);
-//    }
-
     private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
         return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
     }
@@ -65,13 +37,84 @@ public class OrderService implements OrderServiceApi {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 
-    @Override
-    public void cancelOrder(String orderId, String authorizationHeaderValue) {
-
+    private UUID getCurrentUserId() {
+        String tokenString = identity.getPrincipal().getName();
+        try {
+            return UUID.fromString(tokenString);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warning("Token User-ID ist keine UUID: " + tokenString);
+            return UUID.randomUUID();
+        }
     }
 
     @Override
     public GetOrders200Response getOrders(String authorizationHeaderValue) {
-        return null;
+        if (!verifyThatUserIsLoggedIn()) {
+            throw new WebApplicationException("User is not logged in", Response.Status.UNAUTHORIZED);
+        }
+        UUID userId = getCurrentUserId();
+
+        LOGGER.info("Fetching orders for user: " + userId);
+
+        List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
+
+        List<Order> apiOrders = new ArrayList<>();
+
+        for (OrderEntity entity : entities) {
+            Order dto = new Order();
+
+            dto.setOrderId(entity.getOrderId());
+            dto.setOrderTotalPrice(entity.getOrderTotalPrice());
+            dto.setUserId(entity.getUserId());
+
+            List<OrderItem> itemDtos = new ArrayList<>();
+            if (entity.getItems() != null) {
+                for (OrderItemEntity itemEntity : entity.getItems()) {
+                    OrderItem itemDto = new OrderItem();
+
+                    itemDto.setProductId(itemEntity.getProductId());
+                    itemDto.setProductName(itemEntity.getProductName());
+                    itemDto.setQuantity(itemEntity.getQuantity());
+                    itemDto.setPricePerItem(itemEntity.getPricePerItem());
+
+                    itemDtos.add(itemDto);
+                }
+            }
+            dto.setItems(itemDtos);
+            apiOrders.add(dto);
+        }
+
+        GetOrders200Response response = new GetOrders200Response();
+        response.setOrders(apiOrders);
+
+        return response;
     }
+
+    @Override
+    public void cancelOrder(String orderId, String authorizationHeaderValue) {
+        if (!verifyThatUserIsLoggedIn()) {
+            throw new WebApplicationException("User not logged in", Response.Status.UNAUTHORIZED);
+        }
+
+        UUID id = UUID.fromString(orderId);
+        UUID userId = UUID.fromString(identity.getPrincipal().getName());
+
+        LOGGER.info("Request to cancel order: " + id);
+
+        OrderEntity order = dbService.findOrderByOrderId(id);
+
+        if (order == null) {
+            throw new WebApplicationException("Order not found", Response.Status.NOT_FOUND);
+        }
+
+        boolean isOwner = userId.equals(order.getUserId());
+        boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
+
+        if (!isOwner && !isAdmin) {
+            throw new WebApplicationException("Forbidden: Not your order", Response.Status.FORBIDDEN);
+        }
+
+        dbService.deleteOrder(order);
+    }
+
 }

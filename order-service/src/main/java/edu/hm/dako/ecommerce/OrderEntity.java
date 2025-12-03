@@ -12,11 +12,9 @@ public class OrderEntity {
     @Id
     @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
     @GeneratedValue(generator = "orderSeq")
+    private UUID orderId;
     private UUID userId;
-    private UUID publicOrderId;
-    private UUID paymentId;
-    private UUID reservationId;
-    private String totalAmount;
+    private double orderTotalPrice;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
@@ -26,44 +24,28 @@ public class OrderEntity {
         item.setOrder(this);
     }
 
-    public UUID getId() {
+    public UUID getUserId() {
         return userId;
     }
 
-    public void setId(final UUID userId) {
+    public void setUserId(final UUID userId) {
         this.userId = userId;
     }
 
-    public UUID getPublicOrderId() {
-        return publicOrderId;
+    public UUID getOrderId() {
+        return orderId;
     }
 
-    public void setPublicOrderId(UUID publicOrderId) {
-        this.publicOrderId = publicOrderId;
+    public void setOrderId(UUID orderID) {
+        this.orderId = orderID;
     }
 
-    public String getTotalAmount() {
-        return totalAmount;
+    public double getOrderTotalPrice() {
+        return orderTotalPrice;
     }
 
-    public void setTotalAmount(String totalAmount) {
-        this.totalAmount = totalAmount;
-    }
-
-    public UUID getPaymentId() {
-        return paymentId;
-    }
-
-    public void setPaymentId(UUID paymentId) {
-        this.paymentId = paymentId;
-    }
-
-    public UUID getReservationId() {
-        return reservationId;
-    }
-
-    public void setReservationId(UUID reservationId) {
-        this.reservationId = reservationId;
+    public void setOrderTotalPrice(double orderTotalPrice) {
+        this.orderTotalPrice = orderTotalPrice;
     }
 
     public List<OrderItemEntity> getItems() {
