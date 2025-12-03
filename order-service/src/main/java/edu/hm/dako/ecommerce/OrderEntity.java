@@ -1,10 +1,10 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.model.OrderItem;
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "orders")
@@ -12,33 +12,33 @@ public class OrderEntity {
     @Id
     @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
     @GeneratedValue(generator = "orderSeq")
-    private Long userId;
-    private String publicOrderId;
+    private UUID userId;
+    private UUID publicOrderId;
+    private UUID paymentId;
+    private UUID reservationId;
     private String totalAmount;
-    private String paymentId;
-    private String reservationId;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
 
-//    public void addItem(OrderItemEntity item) {
-//        this.items.add(item);
-//        item.setOrder(this);
-//    }
+    public void addItem(OrderItemEntity item) {
+        this.items.add(item);
+        item.setOrder(this);
+    }
 
-    public Long getId() {
+    public UUID getId() {
         return userId;
     }
 
-    public void setId(final Long id) {
-        this.userId = id;
+    public void setId(final UUID userId) {
+        this.userId = userId;
     }
 
-    public String getPublicOrderId() {
+    public UUID getPublicOrderId() {
         return publicOrderId;
     }
 
-    public void setPublicOrderId(String publicOrderId) {
+    public void setPublicOrderId(UUID publicOrderId) {
         this.publicOrderId = publicOrderId;
     }
 
@@ -50,19 +50,19 @@ public class OrderEntity {
         this.totalAmount = totalAmount;
     }
 
-    public String getPaymentId() {
+    public UUID getPaymentId() {
         return paymentId;
     }
 
-    public void setPaymentId(String paymentId) {
+    public void setPaymentId(UUID paymentId) {
         this.paymentId = paymentId;
     }
 
-    public String getReservationId() {
+    public UUID getReservationId() {
         return reservationId;
     }
 
-    public void setReservationId(String reservationId) {
+    public void setReservationId(UUID reservationId) {
         this.reservationId = reservationId;
     }
 

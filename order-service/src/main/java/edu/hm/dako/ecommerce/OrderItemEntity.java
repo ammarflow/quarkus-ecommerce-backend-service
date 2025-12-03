@@ -2,13 +2,15 @@ package edu.hm.dako.ecommerce;
 
 import jakarta.persistence.*;
 
+import java.util.UUID;
+
 @Entity
 @Table(name = "order_items")
 public class OrderItemEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private String productId;
+    private UUID productId;
     private String productName;
     private int quantity;
     private String shortDescription;
@@ -23,7 +25,8 @@ public class OrderItemEntity {
     public OrderItemEntity() {
     }
 
-    public OrderItemEntity(String productId, String productName, String shortDescription, String longDescription, int quantity, double pricePerItem, String productType) {
+    public OrderItemEntity(UUID productId, String productName, String shortDescription, String longDescription,
+                           int quantity, double pricePerItem, String productType) {
         this.productId = productId;
         this.productName = productName;
         this.shortDescription = shortDescription;
@@ -33,11 +36,11 @@ public class OrderItemEntity {
         this.productType = productType;
     }
 
-    public String getProductId() {
+    public UUID getProductId() {
         return productId;
     }
 
-    public void setProductId(String productId) {
+    public void setProductId(UUID productId) {
         this.productId = productId;
     }
 
@@ -53,9 +56,7 @@ public class OrderItemEntity {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {
-
-    }
+    public void setQuantity(int quantity) {this.quantity = quantity;}
 
     public String getShortDescription() {
         return shortDescription;
@@ -65,9 +66,7 @@ public class OrderItemEntity {
         this.shortDescription = shortDescription;
     }
 
-    public String getLongDescription() {
-        return longDescription;
-    }
+    public String getLongDescription() {return longDescription;}
 
     public void setLongDescription(String longDescription) {
         this.longDescription = longDescription;

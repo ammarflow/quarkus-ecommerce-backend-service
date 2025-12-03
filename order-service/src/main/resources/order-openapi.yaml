@@ -36,8 +36,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        500:
-          description: Internal Server Error (e.g. database failure).
+        503:
+          description: The Order Service is currently not available.
           content:
             application/problem+json:
               schema:
