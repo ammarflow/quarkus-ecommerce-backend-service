@@ -70,13 +70,12 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     @Override
-    public void cancelPayment(UUID orderId, String authorizationHeaderValue) {
-
+    public void cancelTransaction(UUID transactionId, String authorizationHeaderValue) {
     }
 
     @Override
-    public void createPayment(Payment payment, String authorizationHeaderValue) {
-
+    public Transaction createTransaction(Transaction transaction, String authorizationHeaderValue) {
+        return null;
     }
 
     @Override
@@ -85,12 +84,11 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     @Override
-    public KeycloakWebhook201Response keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
-        return null;
+    public void keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
     }
 
     @Override
-    public Payment updatePayment(UUID paymentId, UpdatePaymentRequest updatePaymentRequest, String authorizationHeaderValue) {
+    public Transaction updateTransaction(UUID transactionId, Transaction transaction, String authorizationHeaderValue) {
         return null;
     }
 
