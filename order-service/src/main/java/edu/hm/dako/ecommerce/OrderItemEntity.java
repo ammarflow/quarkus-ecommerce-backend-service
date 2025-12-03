@@ -1,12 +1,18 @@
 package edu.hm.dako.ecommerce;
 
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.*;
 
+@Entity
+@Table(name = "order_items")
 public class OrderItemEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private String productId;
     private String productName;
     private int quantity;
+    private String shortDescription;
+    private String longDescription;
     private double pricePerItem;
     private String productType;
 
@@ -17,9 +23,11 @@ public class OrderItemEntity {
     public OrderItemEntity() {
     }
 
-    public OrderItemEntity(String productId, String productName, int quantity, double pricePerItem, String productType) {
+    public OrderItemEntity(String productId, String productName, String shortDescription, String longDescription, int quantity, double pricePerItem, String productType) {
         this.productId = productId;
         this.productName = productName;
+        this.shortDescription = shortDescription;
+        this.longDescription = longDescription;
         this.quantity = quantity;
         this.pricePerItem = pricePerItem;
         this.productType = productType;
@@ -46,7 +54,23 @@ public class OrderItemEntity {
     }
 
     public void setQuantity(int quantity) {
-        this.quantity = quantity;
+
+    }
+
+    public String getShortDescription() {
+        return shortDescription;
+    }
+
+    public void setShortDescription(String shortDescription) {
+        this.shortDescription = shortDescription;
+    }
+
+    public String getLongDescription() {
+        return longDescription;
+    }
+
+    public void setLongDescription(String longDescription) {
+        this.longDescription = longDescription;
     }
 
     public double getPricePerItem() {
@@ -68,4 +92,3 @@ public class OrderItemEntity {
     public void setOrder(OrderEntity orderEntity) {
     }
 }
-

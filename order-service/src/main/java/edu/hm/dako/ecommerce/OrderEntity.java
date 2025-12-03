@@ -18,7 +18,7 @@ public class OrderEntity {
     private String paymentId;
     private String reservationId;
 
-//    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
 
 //    public void addItem(OrderItemEntity item) {
