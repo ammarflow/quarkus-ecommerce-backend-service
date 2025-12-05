@@ -162,7 +162,7 @@ paths:
       description: >
         Initiates a refund/cancellation process for the specified transaction ID.
         This operation creates a new Transaction with a negative amount (credit)
-        and the status PAID to record the successful refund to the user's balance.
+        and the status REFUNDED to record the successful refund to the user's balance.
       operationId: cancelTransaction
       parameters:
         - name: transaction_id
@@ -256,6 +256,7 @@ components:
       scheme: bearer
   schemas:
     UserRegistration:
+      description: Object that the payment service gets from KeyCloak.
       type: object
       properties:
         authDetails:
@@ -266,6 +267,18 @@ components:
               format: uuid
           required:
             - user_id
+        details:
+          type: object
+          properties:
+            first_name:
+              type: string
+            last_name:
+              type: string
+            email:
+              type: string
+              format: email
+            username:
+              type: string
       required:
         - authDetails
     Transaction:
@@ -288,7 +301,7 @@ components:
         status:
           type: string
           readOnly: true
-          x-extensible-enum: [PAID, FAILED]
+          x-extensible-enum: [PAID, FAILED, REFUNDED]
         order_id:
           type: string
           format: uuid

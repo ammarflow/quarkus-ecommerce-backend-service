@@ -2,7 +2,6 @@ package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.PaymentServiceApi;
 import edu.hm.dako.model.*;
-//import edu.hm.dako.model.HelloWorldData;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -52,11 +51,11 @@ public class PaymentService implements PaymentServiceApi {
 //
 //        return helloWorldData;
 //    }
-
+//
 //    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
 //        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
 //                + helloWorldData.getLastName());
-
+//
 //        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
 //
 //        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
@@ -64,7 +63,7 @@ public class PaymentService implements PaymentServiceApi {
 //        // removing an entity dbService.removeEntity(testEntity);
 //        // getting a specific entity dbService.getEntity(2l);
 //    }
-//
+
     private void validateToken(final String authorizationHeaderValue) {
         LOGGER.info("Need to validate token " + authorizationHeaderValue);
     }
