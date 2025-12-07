@@ -1,10 +1,16 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.PaymentServiceApi;
-import edu.hm.dako.model.*;
+import edu.hm.dako.model.Balance;
+import edu.hm.dako.model.Problem;
+import edu.hm.dako.model.Transaction;
+import edu.hm.dako.model.UserRegistration;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -21,73 +27,171 @@ public class PaymentService implements PaymentServiceApi {
     @Inject
     private DBService dbService;
 
+    @Inject
+    private SecurityIdentity identity;
+
     /**
-     * In Phase 2 wird das noch angepasst.
+     * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
+     * This follows the best practices requested for error handling.
      *
-     * @param body wird noch beschrieben in Phase 2
-     *
-     * @param authorizationHeaderValue wird noch beschrieben in Phase 2
+     * @param status The HTTP status code to return.
+     * @param title  A short, human-readable summary of the problem type.
+     * @param detail A human-readable explanation specific to this occurrence of the problem.
      */
-//    @Override
-    public void keycloakWebhook(final String body, final String authorizationHeaderValue) {
-        LOGGER.info("webhook: " + body);
+    private void throwProblem(Response.Status status, String title, String detail) {
+        Problem problem = new Problem();
+        problem.setStatus(status.getStatusCode());
+        problem.setTitle(title);
+        problem.setDetail(detail);
+        problem.setInstance("http://localhost:8081");
+
+        throw new WebApplicationException(detail,
+                Response.status(status)
+                        .entity(problem)
+                        .type("application/problem+json")
+                        .build());
     }
 
-//    @Override
-//    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
-//        validateToken(authorizationHeaderValue);
-//
-//        // TODO implement services
-//        HelloWorldData helloWorldData = new HelloWorldData();
-//
-//        // set firstname passed by the client as query parameter to the response body
-//        helloWorldData.setFirstName(firstName);
-//        // set lastname passed by the client as query parameter to the response body
-//        helloWorldData.setLastName(lastName);
-//
-//        // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
-//        // to do this.
-//        handlePersistenceIfRequired(helloWorldData);
-//
-//        return helloWorldData;
-//    }
-//
-//    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
-//        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
-//                + helloWorldData.getLastName());
-//
-//        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
-//
-//        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
-//
-//        // removing an entity dbService.removeEntity(testEntity);
-//        // getting a specific entity dbService.getEntity(2l);
-//    }
+    /**
+     * Safely extracts the User ID from the SecurityContext/Token.
+     *
+     * @return The User ID extracted from the JWT token.
+     * @throws WebApplicationException if the user is anonymous or the ID is missing.
+     */
+    private String getCurrentUserId() {
+        if (identity.isAnonymous()) {
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "User is not logged in.");
+        }
+        String userId = identity.getPrincipal().getName();
+        if (userId == null) {
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Token contains no user ID.");
+        }
+        return userId;
+    }
 
     private void validateToken(final String authorizationHeaderValue) {
-        LOGGER.info("Need to validate token " + authorizationHeaderValue);
+        LOGGER.info("Validating token...");
+        if (authorizationHeaderValue == null || !authorizationHeaderValue.startsWith("Bearer ")) {
+            throwProblem(Response.Status.UNAUTHORIZED, "Missing Token", "No valid Bearer token provided.");
+        }
     }
 
+    /**
+     * Cancels a transaction (Refund).
+     * This will be implemented in Phase 3.
+     */
     @Override
     public void cancelTransaction(UUID transactionId, String authorizationHeaderValue) {
+        validateToken(authorizationHeaderValue);
+        // Logic for Phase 3:
+        // 1. Find transaction
+        // 2. Check if user is authorized
+        // 3. Create new Refund-Transaction (negative amount)
+        // 4. Refund credits to user
     }
 
+    /**
+     * Creates a new payment transaction.
+     *
+     * @param transaction The transaction details sent by the client (contains revenue).
+     * @param authorizationHeaderValue The JWT Bearer token.
+     * @return The created Transaction object including the generated ID and status.
+     */
     @Override
     public Transaction createTransaction(Transaction transaction, String authorizationHeaderValue) {
-        return null;
+        validateToken(authorizationHeaderValue);
+
+        String customerId = getCurrentUserId();
+
+        Double amountWrapper = transaction.getAmount();
+
+        double amount = (amountWrapper != null) ? amountWrapper : 0.0;
+
+        if (amount <= 0) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Amount must be positive.");
+        }
+
+        UserCredit credit = dbService.getUserCredit(customerId);
+        if (credit == null) {
+            throwProblem(Response.Status.FORBIDDEN, "User Not Found", "No credit account found for this user.");
+            return null;
+        }
+
+        double currentBalance = credit.getBalance();
+
+        if (currentBalance < amount) {
+            throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User has not enough credits.");
+        }
+
+        credit.setBalance(currentBalance - amount);
+        dbService.updateUserCredit(credit);
+
+        PaymentTransactionEntity entity = new PaymentTransactionEntity();
+        entity.setTransactionId(UUID.randomUUID().toString());
+        entity.setUserId(customerId);
+        entity.setAmount(amount);
+        entity.setStatus("PAID");
+        dbService.saveTransaction(entity);
+
+        Transaction response = new Transaction();
+        response.setTransactionId(UUID.fromString(entity.getTransactionId()));
+        response.setUserId(UUID.fromString(customerId));
+        response.setAmount(entity.getAmount());
+        response.setStatus(entity.getStatus());
+
+        return response;
     }
 
+    /**
+     * Retrieves the total balance and transactions (Admin only).
+     * This will be implemented in Phase 3.
+     */
     @Override
     public Balance getBalance(String authorizationHeaderValue) {
+        validateToken(authorizationHeaderValue);
+        // Logic for Phase 3: Admin Role Check & Balance Calculation
+        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
         return null;
     }
 
+    /**
+     * Handles the Keycloak Webhook for user registration.
+     * Initializes the user's credit balance internally since Keycloak does not send credit information.
+     *
+     * @param userRegistration The payload sent by Keycloak (containing userId, email, etc.).
+     * @param authorizationHeaderValue The authorization header (optional validation).
+     */
     @Override
     public void keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
+        if (userRegistration.getAuthDetails() == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing userId in webhook.");
+        }
+
+        String userId = userRegistration.getAuthDetails().toString();
+        LOGGER.info("Webhook received for User: " + userId);
+
+        if (dbService.getUserCredit(userId) == null) {
+            double initialCredits = 300.00;
+            dbService.createUserCredit(userId, initialCredits);
+            LOGGER.info("Initialized " + initialCredits + " credits for user " + userId);
+        } else {
+            LOGGER.info("User already exists, skipping initialization.");
+        }
+
     }
 
+    /**
+     * Updates an existing transaction (e.g., linking an Order ID).
+     * This will be implemented in Phase 3.
+     */
     @Override
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, String authorizationHeaderValue) {
+        validateToken(authorizationHeaderValue);
+        // Logic for Phase 3:
+        // 1. Find transaction by ID
+        // 2. Read transaction.getOrderId()
+        // 3. Update Entity and save
+        // 4. Return updated DTO
         return null;
     }
 
