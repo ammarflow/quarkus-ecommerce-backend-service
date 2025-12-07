@@ -2,7 +2,9 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
-import edu.hm.dako.model.*;
+import edu.hm.dako.model.Basket;
+import edu.hm.dako.model.BasketEvent;
+import edu.hm.dako.model.Problem;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -11,7 +13,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
-import java.util.*;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -20,11 +22,12 @@ import java.util.logging.Logger;
  * This class implements the REST endpoints described in the
  * src/main/resources/checkout-openapi.yaml Open API specification.
  */
-@Transactional
 @ApplicationScoped
 public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
+
+    private static final String BEARER_PREFIX = "Bearer ";
 
     @Inject
     private JsonWebToken jwt;
@@ -38,6 +41,9 @@ public class CheckoutService implements CheckoutServiceApi {
     @Inject
     private DBService dbService;
 
+    @Inject
+    private BasketMapper basketMapper;
+
     @Override
     @Transactional
     public Basket initializeBasket(final Basket basket, final String authorizationHeaderValue) {
@@ -47,64 +53,21 @@ public class CheckoutService implements CheckoutServiceApi {
 
         // 2. User setzen
         UUID userId = getUserId();
-        basket.setUserId(userId);
 
-        // 3. BasketEntity bauen aus Basket DTO
-        BasketEntity entity = buildBasketEntity(basket, userId);
+        // 3. Entity bauen
+        BasketEntity entity = basketMapper.toEntity(basket, userId);
 
         // 4. Persistieren
         dbService.createBasket(entity);
 
-        // 5. Event senden (nach Commit)
-        sendMessage(basket);
+        // 5. API-Response aus persistierter Entity erzeugen
+        Basket basketResult = basketMapper.toDto(entity);
 
-        // 6. API-Response zurück
-        return mapBasketEntityToBasket(entity);
+        // 6.Event senden
+        sendMessage(basketResult);
 
-    }
+        return basketResult;
 
-    private BasketEntity buildBasketEntity(Basket basket, UUID userId) {
-
-        BasketEntity entity = new BasketEntity();
-        entity.setUserId(userId);
-
-        List<BasketItemEntity> itemEntities = buildItemEntities(basket, entity);
-
-        entity.setItems(itemEntities);
-        entity.setTotalPrice(calculateTotalPrice(itemEntities));
-
-        // Dummy IDs für Phase 2
-        entity.setPaymentId(UUID.randomUUID());
-        entity.setReservationId(UUID.randomUUID());
-
-        return entity;
-    }
-
-    private List<BasketItemEntity> buildItemEntities(Basket basket, BasketEntity parent) {
-
-        List<BasketItemEntity> result = new ArrayList<>();
-
-        for (BasketItem item : basket.getBasketItems()) {
-
-            BasketItemEntity e = new BasketItemEntity();
-            e.setProductId(item.getProduct().getProductId());
-            e.setAmount(item.getAmount());
-            e.setName(item.getProduct().getName());
-            e.setPrice(item.getProduct().getPrice());
-            e.setShortDesc(item.getProduct().getShortDesc());
-            e.setDescription(item.getProduct().getDescription());
-            e.setProductType(item.getProduct().getProductType());
-            e.setBasket(parent);
-
-            result.add(e);
-        }
-        return result;
-    }
-
-    private double calculateTotalPrice(List<BasketItemEntity> items) {
-        return items.stream()
-                .mapToDouble(i -> i.getAmount() * i.getPrice())
-                .sum();
     }
 
     /**
@@ -123,6 +86,7 @@ public class CheckoutService implements CheckoutServiceApi {
      * @throws WebApplicationException if authentication fails (401), caller is not the order service (403),
      *                                 or no basket exists for the provided ID (404)
      */
+    @Transactional(Transactional.TxType.SUPPORTS)
     @Override
     public Basket getBasket(final UUID basketId, final String authorizationHeaderValue) {
 
@@ -139,53 +103,7 @@ public class CheckoutService implements CheckoutServiceApi {
         if (entity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Basket not found for ID: " + basketId);
         }
-
-        return mapBasketEntityToBasket(entity);
-    }
-
-    private Basket mapBasketEntityToBasket(final BasketEntity entity) {
-
-        // zusätzliche Sicherheit, falls jemand diese Methode später falsch aufruft
-        Objects.requireNonNull(entity, "BasketEntity must not be null");
-
-        Basket basket = new Basket();
-        basket.setBasketId(entity.getBasketId());
-        basket.setUserId(entity.getUserId());
-        basket.setTotalPrice(entity.getTotalPrice());
-        basket.setPaymentId(entity.getPaymentId());
-        basket.setReservationId(entity.getReservationId());
-
-        basket.setBasketItems(mapBasketItems(entity.getItems()));
-
-        return basket;
-    }
-
-    private List<BasketItem> mapBasketItems(final List<BasketItemEntity> itemEntities) {
-        if (itemEntities == null || itemEntities.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        List<BasketItem> result = new ArrayList<>();
-        for (BasketItemEntity itemEntity : itemEntities) {
-            result.add(mapBasketItem(itemEntity));
-        }
-        return result;
-    }
-
-    private BasketItem mapBasketItem(final BasketItemEntity itemEntity) {
-        BasketItem item = new BasketItem();
-        item.setAmount(itemEntity.getAmount());
-
-        Product product = new Product();
-        product.setProductId(itemEntity.getProductId());
-        product.setName(itemEntity.getName());
-        product.setPrice(itemEntity.getPrice());
-        product.setShortDesc(itemEntity.getShortDesc());
-        product.setDescription(itemEntity.getDescription());
-        product.setProductType(itemEntity.getProductType());
-
-        item.setProduct(product);
-        return item;
+        return basketMapper.toDto(entity);
     }
 
     /**
@@ -205,7 +123,7 @@ public class CheckoutService implements CheckoutServiceApi {
             throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Authorization header must start with 'Bearer '");
         }
 
-        String token = authorizationHeaderValue.substring("Bearer ".length()).trim();
+        String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
 
         if (token.isEmpty()) {
             throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
