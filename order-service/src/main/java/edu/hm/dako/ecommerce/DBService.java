@@ -28,6 +28,11 @@ public class DBService {
      * Wird vom KafkaMessageConsumer genutzt.
      */
     public void createOrder(OrderEntity order) {
+        if (order.getItems() != null) { // Rückverweis
+            for (OrderItemEntity item : order.getItems()) {
+                item.setOrder(order);
+            }
+        }
         em.persist(order);
         LOGGER.info("Created order with ID: " + order.getOrderId());
     }

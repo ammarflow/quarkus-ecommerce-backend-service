@@ -9,7 +9,9 @@ import java.util.UUID;
 public class OrderItemEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
     private UUID productId;
     private String productName;
     private int quantity;
@@ -88,6 +90,5 @@ public class OrderItemEntity {
         this.productType = productType;
     }
 
-    public void setOrder(OrderEntity orderEntity) {
-    }
+    public void setOrder(OrderEntity order) { this.order = order;}
 }
