@@ -65,21 +65,21 @@ public class KafkaMessageConsumer {
             return;
         }
 
-        try {
-            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
-
-            // RUFEN den manuell erstellten Client auf (ersetzt die @Inject-Client-Felder)
-            Basket basketData = checkoutServiceApi.getBasketData(
-                    basketId.toString(),
-                    "Bearer " + serviceToken
-            );
-
-            // Wir leiten die individuellen Clients an den OrderService weiter,
-            // damit dieser die Saga-Schritte durchführen kann.
-            orderService.handleNewOrder(basketData, serviceToken, paymentServiceApi, productServiceApi);
-
-        } catch (Exception e) {
-            LOGGER.severe("Error processing Basket " + basketId + ": " + e.getMessage());
-        }
+//        try {
+//            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
+//
+//            // RUFEN den manuell erstellten Client auf (ersetzt die @Inject-Client-Felder)
+//            Basket basketData = checkoutServiceApi.getBasketData(
+//                    basketId.toString(),
+//                    "Bearer " + serviceToken
+//            );
+//
+//            // Wir leiten die individuellen Clients an den OrderService weiter,
+//            // damit dieser die Saga-Schritte durchführen kann.
+//            orderService.handleNewOrder(basketData, serviceToken, paymentServiceApi, productServiceApi);
+//
+//        } catch (Exception e) {
+//            LOGGER.severe("Error processing Basket " + basketId + ": " + e.getMessage());
+//        }
     }
 }

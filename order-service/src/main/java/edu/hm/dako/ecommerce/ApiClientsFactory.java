@@ -1,4 +1,5 @@
 package edu.hm.dako.ecommerce;
+
 import edu.hm.dako.ApiClient;
 import jakarta.enterprise.context.ApplicationScoped;
 
