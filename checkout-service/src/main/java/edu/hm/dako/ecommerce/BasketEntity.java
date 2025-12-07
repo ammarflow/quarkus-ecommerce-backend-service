@@ -2,29 +2,37 @@ package edu.hm.dako.ecommerce;
 
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Represents a persisted basket in the checkout service.
- * Stores the checkout result for later retrieval by the Order Service.
+ * Stores the basket for later retrieval by the Order Service.
  */
 @Entity
 public class BasketEntity {
 
     @Id
+    @Column(nullable = false, updatable = false)
     private UUID basketId;
 
+    @Column(nullable = false)
     private UUID userId;
     private double totalPrice;
-    private String paymentStatus;
-    private String reservationStatus;
+    private UUID paymentId;
+    private UUID reservationId;
 
-    private List<BasketItemEntity> items;
+    @OneToMany(mappedBy = "basket", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<BasketItemEntity> items = new ArrayList<>();
 
-    @Id
-    @SequenceGenerator(name = "basketSeq", sequenceName = "basket_id_seq", allocationSize = 1, initialValue = 1)
-    @GeneratedValue(generator = "basketSeq")
+    /**
+     * Creates an empty BasketEntity instance.
+     * with a generated unique identifier.
+     */
+    public BasketEntity() {
+        this.basketId = UUID.randomUUID();
+    }
 
     public UUID getBasketId() {
         return basketId;
@@ -50,23 +58,22 @@ public class BasketEntity {
         this.totalPrice = totalPrice;
     }
 
-    public String getPaymentStatus() {
-        return paymentStatus;
+    public UUID getPaymentId() {
+        return paymentId;
     }
 
-    public void setPaymentStatus(String paymentStatus) {
-        this.paymentStatus = paymentStatus;
+    public void setPaymentId(UUID paymentId) {
+        this.paymentId = paymentId;
     }
 
-    public String getReservationStatus() {
-        return reservationStatus;
+    public UUID getReservationId() {
+        return reservationId;
     }
 
-    public void setReservationStatus(String reservationStatus) {
-        this.reservationStatus = reservationStatus;
+    public void setReservationId(UUID reservationId) {
+        this.reservationId = reservationId;
     }
 
-    @OneToMany(mappedBy = "basket", cascade = CascadeType.ALL, orphanRemoval = true)
     public List<BasketItemEntity> getItems() {
         return items;
     }

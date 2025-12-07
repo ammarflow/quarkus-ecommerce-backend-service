@@ -25,7 +25,7 @@ public class DBService {
     private EntityManager em;
 
     /**
-     * Stores the given basket in the database.
+     * Persists the given basket in the database.
      *
      * @param basket BasketEntity to persist
      * @return the persisted BasketEntity
@@ -36,12 +36,12 @@ public class DBService {
     }
 
     /**
-     * Loads a BasketEntity from the database using the basketId (UUID).
+     * Retrieves a BasketEntity by its UUID primary key.
      *
      * @param basketId UUID of the basket
      * @return the stored BasketEntity or null if not found
      */
-    public BasketEntity getBasketByBasketId(final UUID basketId) {
+    public BasketEntity getBasket(final UUID basketId) {
         return em.find(BasketEntity.class, basketId);
     }
 }

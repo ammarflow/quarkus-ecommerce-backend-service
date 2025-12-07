@@ -12,14 +12,13 @@ info:
 paths:
   /baskets:
     post:
-      summary: Initiates the checkout process for the current shopping cart.
+      summary: Create a new basket and trigger checkout.
       description: >
-        Reserves all products via Product Service, executes payment via Payment Service
-        and triggers an order event. If either reservation or payment fails,
-        the checkout is aborted and all reservations are canceled.
+        Creates a basket for the authenticated user, reserves all items, processes payment
+        and emits an event for the Order Service.
       tags:
         - Checkout Service
-      operationId: initiateCheckout
+      operationId: initializeBasket
       requestBody:
         required: true
         content:
@@ -28,7 +27,7 @@ paths:
               $ref: '#/components/schemas/Basket'
       responses:
         201:
-          description: Checkout successfully completed - basket created.
+          description: Basket successfully created and checkout completed.
           content:
             application/json:
               schema:
@@ -46,7 +45,7 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         409:
-          description: Product reservation failed due to conflicting state (e.g. insufficient stock reported by Product Service).
+          description: Product reservation failed (e.g. insufficient stock reported by Product Service).
           content:
             application/problem+json:
               schema:
@@ -67,13 +66,13 @@ paths:
   
   /baskets/{basket_id}:
     get:
-      summary: Retrieves the basket data for a completed order.
+      summary: Retrieves the basket for a completed order.
       description: >
-        Called by the Order Service to retrieve the basket data associated with
+        Called by the Order Service to retrieve the basket associated with
         an order after the checkout event has been emitted.
       tags:
         - Checkout Service
-      operationId: getBasketData
+      operationId: getBasket
       parameters:
         - name: basket_id
           in: path
@@ -83,7 +82,7 @@ paths:
             format: uuid
       responses:
         200:
-          description: Basket found.
+          description: Basket found for the given ID.
           content:
             application/json:
               schema:
@@ -130,7 +129,6 @@ components:
   schemas:
     Basket:
       type: object
-      description: Represents input and output structure of a basket.
       required:
         - basket_items
       properties:
@@ -142,7 +140,7 @@ components:
         user_id:
           type: string
           format: uuid
-          description: UUID of the user owning the basket.
+          description: ID of the authenticated user (derived from JWT).
           readOnly: true
         basket_items:
           type: array
@@ -152,16 +150,17 @@ components:
         total_price:
           type: number
           format: double
+          description: Total price snapshot at checkout time.
           readOnly: true
         payment_id:
           type: string
           format: uuid
-          description: Identifier of the payment created by the Payment Service.
+          description: Identifier from Payment Service.
           readOnly: true
         reservation_id:
           type: string
           format: uuid
-          description: Identifier of the reservation created by the Product Service.
+          description: Identifier from Product Service.
           readOnly: true
 
     BasketItem:
@@ -169,28 +168,61 @@ components:
       description: Represents a single product entry within a basket.
       required:
         - amount
-        - product_id
       properties:
+        basket_item_id:
+          type: string
+          format: uuid
+          description: Unique identifier of this item inside the basket.
+          readOnly: true
         amount:
           type: integer
           format: int32
           minimum: 1
-          description: Quantity of the product (must be at least 1).
+          description: Quantity of the product.
+        product:
+          $ref: '#/components/schemas/Product'
+
+    Product:
+      type: object
+      description: product data at checkout time.
+      properties:
         product_id:
           type: string
           format: uuid
           description: ID of the product to be reserved.
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        price:
+          type: number
+          format: double
+          description: Price per item at checkout time.
+          readOnly: true
+        short_desc:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          description: Full description of the product.
+          readOnly: true
+        product_type:
+          type: string
+          description: Type/Category of the product (e.g. DOG_FOOD).
+          readOnly: true
 
     BasketEvent:
       type: object
       description: Event sent to the Order Service when a new basket has been created.
-      required:
-        - basket_id
       properties:
         basket_id:
           type: string
           format: uuid
           description: Identifier of the newly created basket.
+        event_type:
+          type: string
+          description: Type of the event
+
 
 security:
   - BearerAuth: [ ]
