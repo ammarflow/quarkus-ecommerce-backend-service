@@ -12,24 +12,19 @@ public class OrderEntity {
     @Id
     @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
     @GeneratedValue(generator = "orderSeq")
+    private UUID id;
     private UUID orderId;
-
     private UUID userId;
     private double orderTotalPrice;
     private String paymentId;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.EAGER) // Bessern?
     @CollectionTable(name = "order_reservation_ids", joinColumns = @JoinColumn(name = "order_id"))
     @Column(name = "reservation_id")
     private List<String> reservationIds = new ArrayList<>();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
-
-    public void addItem(OrderItemEntity item) {
-        this.items.add(item);
-        item.setOrder(this);
-    }
 
     public UUID getUserId() {
         return userId;

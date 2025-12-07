@@ -1,7 +1,6 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.OrderServiceApi;
-// import edu.hm.dako.model.HelloWorldData;
 import edu.hm.dako.model.*;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;

@@ -3,6 +3,8 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiException;
+import edu.hm.dako.api.CheckoutServiceApi;
+import edu.hm.dako.model.Basket;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -26,6 +28,14 @@ public class KafkaMessageConsumer {
     @Inject
     private DBService dbService;
 
+    @Inject
+    private OrderService orderService;
+
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient; // Für den Admin-Token
+
+//    @Inject
+//    private CheckoutServiceApi checkoutClient;
     /**
      * This method is called whenever a new message is available in the Kafka message broker.
      *
@@ -35,8 +45,25 @@ public class KafkaMessageConsumer {
     @Blocking
     @Incoming("orders")
     public void process(final String messageData) throws JsonProcessingException, ApiException {
-        LOGGER.info("Successfully received data received from Checkout " + messageData);
+        LOGGER.info("Successfully received data from Checkout " + messageData);
 
+        String baskedIdString = messageData.replace("\"", "");
+
+        try {
+            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
+
+            Basket basketData = checkoutClient.getBasket(
+                    basketIdString,
+                    "Bearer " + serviceToken
+            );
+
+            LOGGER.info("Basket data successfully retrieved via REST.");
+
+            orderService.handleNewOrder(basketData, serviceToken);
+
+        } catch (Exception e) {
+            LOGGER.severe("Error processing Basket " + basketIdString + ": " + e.getMessage());
+        };
         dbService.createEntity(messageData);
     }
 }
