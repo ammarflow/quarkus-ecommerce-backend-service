@@ -313,14 +313,6 @@ components:
       required:
         - items
       properties:
-        status:
-          type: string
-          description: The new status of the reservation.
-          x-extensible-enum:
-            - CONFIRMED
-            - CANCELLED
-            - PENDING
-          readOnly: true
         items:
           type: array
           description: The individual items with product ID and desired quantity.
