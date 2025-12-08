@@ -171,7 +171,7 @@ public class CheckoutService implements CheckoutServiceApi {
      * @param detail detailed explanation intended for the client
      * @throws WebApplicationException always thrown with the Problem payload
      */
-    private void throwProblem(Response.Status status, String title, String detail) {
+    private void throwProblem(final Response.Status status, final String title, final String detail) {
         Problem problem = new Problem();
         problem.setStatus(status.getStatusCode());
         problem.setTitle(title);
