@@ -10,142 +10,152 @@ import java.util.*;
 /**
  * Converts between OpenAPI models (Basket/BasketItem/Product)
  * and JPA entities (BasketEntity/BasketItemEntity).
- * No additional DTO layer is used — the OpenAPI models act as DTOs.
  */
 @ApplicationScoped
 public class BasketMapper {
 
     /**
-     * Converts an API Basket model into a persistence BasketEntity.
+     * Converts a Basket into a persistence BasketEntity.
      *
-     * @param basketDto the incoming Basket API model
-     * @param userId    the authenticated user's UUID
+     * @param basket the incoming Basket
+     * @param userId the authenticated user's UUID
      * @return a constructed BasketEntity with all item snapshots
      */
-    public BasketEntity toEntity(final Basket basketDto, final UUID userId) {
-        Objects.requireNonNull(basketDto, "basketDto must not be null");
+    public BasketEntity toBasketEntity(final Basket basket, final UUID userId) {
+        Objects.requireNonNull(basket, "basket must not be null");
         Objects.requireNonNull(userId, "userId must not be null");
 
-        BasketEntity entity = new BasketEntity();
-        entity.setUserId(userId);
+        final BasketEntity basketEntity = new BasketEntity();
+        basketEntity.setUserId(userId);
 
-        List<BasketItemEntity> items = toItemEntities(basketDto.getBasketItems(), entity);
-        entity.setItems(items);
+        final List<BasketItemEntity> basketItemEntities = toBasketItemEntityList(basket.getBasketItems(), basketEntity);
+        basketEntity.setItems(basketItemEntities);
 
-        entity.setTotalPrice(calculateTotalPrice(items));
+        basketEntity.setTotalPrice(calculateTotalPrice(basketItemEntities));
 
-        entity.setPaymentId(UUID.randomUUID());
-        entity.setReservationId(UUID.randomUUID());
+        basketEntity.setPaymentId(UUID.randomUUID());      // Phase 3: paymentId vom Payment Service
+        basketEntity.setReservationId(UUID.randomUUID());  // Phase 3: reservationId vom Product Service
 
-        return entity;
+        return basketEntity;
     }
 
     /**
-     * Converts a persistence BasketEntity into the API Basket model.
+     * Converts a persistence BasketEntity into a Basket.
      *
-     * @param entity the stored BasketEntity
-     * @return API Basket model with all associated items
+     * @param basketEntity the stored BasketEntity
+     * @return Basket with all associated items
      */
-    public Basket toDto(final BasketEntity entity) {
-        Objects.requireNonNull(entity, "entity must not be null");
+    public Basket toBasket(final BasketEntity basketEntity) {
+        Objects.requireNonNull(basketEntity, "basketEntity must not be null");
 
-        Basket basket = new Basket();
-        basket.setBasketId(entity.getBasketId());
-        basket.setUserId(entity.getUserId());
-        basket.setTotalPrice(entity.getTotalPrice());
-        basket.setPaymentId(entity.getPaymentId());
-        basket.setReservationId(entity.getReservationId());
-        basket.setBasketItems(toItemDtoList(entity.getItems()));
+        final Basket basket = new Basket();
+        basket.setBasketId(basketEntity.getBasketId());
+        basket.setUserId(basketEntity.getUserId());
+        basket.setTotalPrice(basketEntity.getTotalPrice());
+        basket.setPaymentId(basketEntity.getPaymentId());
+        basket.setReservationId(basketEntity.getReservationId());
+        basket.setBasketItems(toBasketItems(basketEntity.getItems()));
 
         return basket;
     }
 
     /**
-     * Converts API BasketItems into persistence BasketItemEntities.
+     * Converts a single BasketItem into a BasketItemEntity.
      *
-     * @param items  list of API BasketItem models
-     * @param parent the parent BasketEntity to which items belong
-     * @return list of BasketItemEntities
+     * @param basketItem         the BasketItem to convert (must not be null)
+     * @param basketEntityParent the parent BasketEntity this item belongs to
+     * @return the created BasketItemEntity
      */
-    private List<BasketItemEntity> toItemEntities(List<BasketItem> items, BasketEntity parent) {
-        if (items == null || items.isEmpty()) {
-            return new ArrayList<>();
-        }
+    private BasketItemEntity toBasketItemEntity(final BasketItem basketItem, final BasketEntity basketEntityParent) {
+        Objects.requireNonNull(basketItem, "basketItem must not be null");
 
-        List<BasketItemEntity> result = new ArrayList<>();
+        final Product product = Objects.requireNonNull(basketItem.getProduct(), "product must not be null");
 
-        for (BasketItem item : items) {
-            if (item == null || item.getProduct() == null) {
-                continue;
-            }
+        final BasketItemEntity basketItemEntity = new BasketItemEntity();
+        basketItemEntity.setProductId(product.getProductId());
+        basketItemEntity.setAmount(basketItem.getAmount());
+        basketItemEntity.setName(product.getName());
+        basketItemEntity.setPrice(product.getPrice());
+        basketItemEntity.setShortDesc(product.getShortDesc());
+        basketItemEntity.setDescription(product.getDescription());
+        basketItemEntity.setProductType(product.getProductType());
+        basketItemEntity.setBasket(basketEntityParent);
 
-            BasketItemEntity e = new BasketItemEntity();
-            e.setProductId(item.getProduct().getProductId());
-            e.setAmount(item.getAmount());
-            e.setName(item.getProduct().getName());
-            e.setPrice(item.getProduct().getPrice());
-            e.setShortDesc(item.getProduct().getShortDesc());
-            e.setDescription(item.getProduct().getDescription());
-            e.setProductType(item.getProduct().getProductType());
-            e.setBasket(parent);
-
-            result.add(e);
-        }
-        return result;
+        return basketItemEntity;
     }
 
     /**
-     * Converts persistence BasketItemEntities into API BasketItems.
+     * Converts a list of BasketItem into a list of BasketItemEntity.
      *
-     * @param entities stored BasketItemEntities
-     * @return list of API BasketItem models
+     * @param basketItems        list of BasketItem (must not be null)
+     * @param basketEntityParent the parent BasketEntity to which basket items belong
+     * @return list of BasketItemEntity
      */
-    private List<BasketItem> toItemDtoList(final List<BasketItemEntity> entities) {
-        if (entities == null || entities.isEmpty()) {
+    private List<BasketItemEntity> toBasketItemEntityList(final List<BasketItem> basketItems,
+                                                          final BasketEntity basketEntityParent) {
+        Objects.requireNonNull(basketItems, "basketItems must not be null");
+
+        final List<BasketItemEntity> basketItemEntityList = new ArrayList<>(basketItems.size());
+
+        for (BasketItem basketItem : basketItems) {
+            basketItemEntityList.add(toBasketItemEntity(basketItem, basketEntityParent));
+        }
+        return basketItemEntityList;
+    }
+
+    /**
+     * Converts persistence BasketItemEntities into BasketItems.
+     *
+     * @param basketItemEntities stored BasketItemEntities
+     * @return list of BasketItem
+     */
+    private List<BasketItem> toBasketItems(final List<BasketItemEntity> basketItemEntities) {
+        if (basketItemEntities == null || basketItemEntities.isEmpty()) {
             return Collections.emptyList();
         }
 
-        List<BasketItem> result = new ArrayList<>();
-        for (BasketItemEntity e : entities) {
-            result.add(toItemDto(e));
+        final List<BasketItem> basketItems = new ArrayList<>(basketItemEntities.size());
+        for (BasketItemEntity basketItemEntity : basketItemEntities) {
+            basketItems.add(toBasketItem(basketItemEntity));
         }
-        return result;
+        return basketItems;
     }
 
     /**
-     * Converts a single BasketItemEntity into an API BasketItem model.
+     * Converts a single BasketItemEntity into a BasketItem.
      *
-     * @param entity stored BasketItemEntity
-     * @return converted BasketItem API model
+     * @param basketItemEntity stored BasketItemEntity
+     * @return converted BasketItem
      */
-    private BasketItem toItemDto(final BasketItemEntity entity) {
-        BasketItem item = new BasketItem();
-        item.setAmount(entity.getAmount());
+    private BasketItem toBasketItem(final BasketItemEntity basketItemEntity) {
+        final BasketItem basketItem = new BasketItem();
+        basketItem.setAmount(basketItemEntity.getAmount());
 
-        Product product = new Product();
-        product.setProductId(entity.getProductId());
-        product.setName(entity.getName());
-        product.setPrice(entity.getPrice());
-        product.setShortDesc(entity.getShortDesc());
-        product.setDescription(entity.getDescription());
-        product.setProductType(entity.getProductType());
+        final Product product = new Product();
+        product.setProductId(basketItemEntity.getProductId());
+        product.setName(basketItemEntity.getName());
+        product.setPrice(basketItemEntity.getPrice());
+        product.setShortDesc(basketItemEntity.getShortDesc());
+        product.setDescription(basketItemEntity.getDescription());
+        product.setProductType(basketItemEntity.getProductType());
 
-        item.setProduct(product);
-        return item;
+        basketItem.setProduct(product);
+        return basketItem;
     }
 
     /**
      * Calculates the total price of all items in a basket.
      *
-     * @param items list of BasketItemEntity
+     * @param basketItemEntities list of BasketItemEntity (must not be null)
      * @return sum of amount * price for every item
      */
-    private double calculateTotalPrice(List<BasketItemEntity> items) {
-        if (items == null || items.isEmpty()) {
-            return 0.0;
+    private double calculateTotalPrice(final List<BasketItemEntity> basketItemEntities) {
+        Objects.requireNonNull(basketItemEntities, "basketItemEntities must not be null");
+
+        double total = 0.0;
+        for (BasketItemEntity item : basketItemEntities) {
+            total += item.getAmount() * item.getPrice();
         }
-        return items.stream()
-                .mapToDouble(i -> i.getAmount() * i.getPrice())
-                .sum();
+        return total;
     }
 }

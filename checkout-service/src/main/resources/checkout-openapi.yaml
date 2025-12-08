@@ -33,7 +33,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Basket'
         400:
-          description: Invalid basket payload or missing required fields (e.g. empty cart_items, missing product fields).
+          description: Invalid basket payload or missing required fields (e.g. empty basket_items, missing product fields).
           content:
             application/problem+json:
               schema:

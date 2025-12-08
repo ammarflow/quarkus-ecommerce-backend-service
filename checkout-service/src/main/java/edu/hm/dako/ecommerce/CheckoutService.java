@@ -2,9 +2,7 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
-import edu.hm.dako.model.Basket;
-import edu.hm.dako.model.BasketEvent;
-import edu.hm.dako.model.Problem;
+import edu.hm.dako.model.*;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -13,6 +11,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -26,107 +25,92 @@ import java.util.logging.Logger;
 public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
-
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String ROLE_ORDER_SERVICE = "orderservice";
 
     @Inject
     private JsonWebToken jwt;
-
     @Inject
     private SecurityIdentity identity;
-
     @Inject
     private KafkaService kafkaService;
-
     @Inject
     private DBService dbService;
-
     @Inject
     private BasketMapper basketMapper;
 
+    /**
+     * Creates and persists a new basket for the authenticated user.
+     *
+     * @param basket                   incoming basket from the request
+     * @param authorizationHeaderValue authorization header of the caller
+     * @return the stored basket
+     */
     @Override
     @Transactional
     public Basket initializeBasket(final Basket basket, final String authorizationHeaderValue) {
 
-        // 1. Token validieren
+        validateBasket(basket);
         validateToken(authorizationHeaderValue);
 
-        // 2. User setzen
         UUID userId = getUserId();
+        BasketEntity entity = basketMapper.toBasketEntity(basket, userId);
 
-        // 3. Entity bauen
-        BasketEntity entity = basketMapper.toEntity(basket, userId);
-
-        // 4. Persistieren
         dbService.createBasket(entity);
 
-        // 5. API-Response aus persistierter Entity erzeugen
-        Basket basketResult = basketMapper.toDto(entity);
+        Basket result = basketMapper.toBasket(entity);
+        sendMessage(result);
 
-        // 6.Event senden
-        sendMessage(basketResult);
-
-        return basketResult;
-
+        return result;
     }
 
     /**
-     * Retrieves a basket by its ID for the Order Service.
+     * Retrieves a basket for the Order Service.
      *
-     * <p>
-     * This method validates the caller's authentication and ensures that only
-     * the Order Service is authorized to access the basket. If the basket exists,
-     * the stored BasketEntity is converted into the corresponding API model
-     * (Basket, BasketItem, Product) before being returned.
-     * </p>
-     *
-     * @param basketId                 the UUID of the basket to retrieve
-     * @param authorizationHeaderValue the raw Authorization header containing the bearer token
-     * @return a Basket model containing all items and product snapshots if found
-     * @throws WebApplicationException if authentication fails (401), caller is not the order service (403),
-     *                                 or no basket exists for the provided ID (404)
+     * @param basketId                 ID of the requested basket
+     * @param authorizationHeaderValue authorization header of the caller
+     * @return the stored basket
      */
-    @Transactional(Transactional.TxType.SUPPORTS)
     @Override
+    @Transactional(Transactional.TxType.SUPPORTS)
     public Basket getBasket(final UUID basketId, final String authorizationHeaderValue) {
 
-        // 1. Token vorhanden + korrektes Format?
         validateToken(authorizationHeaderValue);
 
-        // 2. Sicherstellen, dass nur der Order-Service diesen Endpoint aufrufen darf
-        if (!verifyThatUserIsInRole("orderservice")) {
+        if (!verifyOrderServiceRole()) {
             throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Order Service not allowed to access baskets");
         }
 
-        // 3. Basket aus der DB holen
         BasketEntity entity = dbService.getBasket(basketId);
         if (entity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Basket not found for ID: " + basketId);
         }
-        return basketMapper.toDto(entity);
+
+        return basketMapper.toBasket(entity);
     }
 
     /**
-     * Validates the Authorization header before Quarkus processes the JWT.
-     * Ensures that a token is present and correctly formatted (Bearer <token>).
-     * Does NOT validate the token cryptographically – that is handled by Quarkus.
+     * Validates the Authorization header and ensures that an authenticated identity is present.
      *
-     * @param authorizationHeaderValue the bearer token
+     * @param authorizationHeaderValue header of the incoming request
      */
     private void validateToken(final String authorizationHeaderValue) {
 
-        if (isMissingOrBlank(authorizationHeaderValue)) {
+        if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
             throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Missing Authorization header");
+            return;
         }
 
-        if (!hasValidBearerPrefix(authorizationHeaderValue)) {
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Authorization header must start with 'Bearer '");
+        if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
+                    "Authorization header must start with 'Bearer '");
+            return;
         }
 
         String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
-
         if (token.isEmpty()) {
             throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
+            return;
         }
 
         if (!verifyThatUserIsLoggedIn()) {
@@ -135,35 +119,57 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Checks whether the Authorization header is missing or blank.
+     * Validates the structure of an incoming basket.
      *
-     * @param authorizationHeaderValue the raw Authorization header value
-     * @return true if the header is null or empty, false otherwise
+     * @param basket basket to validate
      */
-    private boolean isMissingOrBlank(final String authorizationHeaderValue) {
-        return authorizationHeaderValue == null || authorizationHeaderValue.isBlank();
+    private void validateBasket(final Basket basket) {
+
+        if (basket == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "Basket payload must not be null");
+            return;
+        }
+
+        List<BasketItem> items = basket.getBasketItems();
+        if (items == null || items.isEmpty()) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "basket_items must not be empty");
+            return;
+        }
+
+        for (BasketItem item : items) {
+            if (item == null) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "basket_items must not contain null entries");
+                return;
+            }
+
+            Product product = item.getProduct();
+            if (product == null || product.getProductId() == null) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket",
+                        "Each basket_item must contain a product with product_id");
+                return;
+            }
+
+            if (item.getAmount() <= 0) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket",
+                        "basket_item amount must be greater than 0");
+                return;
+            }
+        }
     }
 
     /**
-     * Checks whether the Authorization header starts with the required "Bearer " prefix.
-     * Assumes the header is non-null (must be checked beforehand).
+     * Creates a Problem response and throws it as a WebApplicationException.
      *
-     * @param authorizationHeaderValue the raw Authorization header value
-     * @return true if the header begins with 'Bearer', false otherwise
-     */
-    private boolean hasValidBearerPrefix(final String authorizationHeaderValue) {
-        return authorizationHeaderValue.startsWith("Bearer ");
-    }
-
-    /**
-     * Throws a WebApplicationException containing a Problem JSON.
-     * Centralizes error handling so all endpoints return consistent
-     * HTTP status codes and problem details.
+     * <p>
+     * The method builds a Problem object including status, title and detail
+     * information and embeds it into the HTTP response. It always stops
+     * request processing by throwing the exception.
+     * </p>
      *
-     * @param status the HTTP status to return
-     * @param title  short summary of the problem
-     * @param detail detailed explanation for the client
-     * @throws WebApplicationException always thrown with the Problem JSON
+     * @param status the HTTP status code to return
+     * @param title  short summary describing the error condition
+     * @param detail detailed explanation intended for the client
+     * @throws WebApplicationException always thrown with the Problem payload
      */
     private void throwProblem(Response.Status status, String title, String detail) {
         Problem problem = new Problem();
@@ -171,44 +177,21 @@ public class CheckoutService implements CheckoutServiceApi {
         problem.setTitle(title);
         problem.setDetail(detail);
         problem.setInstance("http://localhost:8083/");
-
         throw new WebApplicationException(detail, Response.status(status).entity(problem).build());
     }
 
-    /**
-     * Checks whether a valid and non-anonymous user identity is available.
-     * This method is used for authentication checks after Quarkus has processed the JWT.
-     * A user is considered logged in if:
-     * - a SecurityIdentity instance exists,
-     * - the identity is not anonymous,
-     * - and the principal name (subject of the token) is present.
-     *
-     * @return true if a valid, authenticated user is available; false otherwise.
-     * @throws WebApplicationException can be thrown by callers if authentication fails.
-     */
     private boolean verifyThatUserIsLoggedIn() {
         return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
     }
 
-    /**
-     * Checks whether the current authenticated user has the required role.
-     * This method should be used for authorization logic (HTTP 403 cases).
-     * The method first verifies that the user is logged in and then checks
-     * whether the SecurityIdentity contains the specified role.
-     *
-     * @param roleName the required role name (e.g. "orderservice", "admin").
-     * @return true if the authenticated user has the specified role; false otherwise.
-     */
-    private boolean verifyThatUserIsInRole(final String roleName) {
-        return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
+    private boolean verifyOrderServiceRole() {
+        return verifyThatUserIsLoggedIn() && identity.hasRole(ROLE_ORDER_SERVICE);
     }
 
     /**
-     * Extracts the authenticated user's UUID from the JWT.
-     * The method expects that the JWT subject contains a valid UUID.
+     * Extracts the user ID from the JWT subject.
      *
-     * @return the user ID as a UUID
-     * @throws IllegalArgumentException if the subject is not a valid UUID
+     * @return the authenticated user's UUID
      */
     private UUID getUserId() {
         try {
@@ -220,22 +203,21 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Publishes a BasketEvent to Kafka to notify the Order Service
-     * that a new basket has been successfully created.
-     * The event only contains the basketId; the Order Service will
-     * use this ID to fetch the full basket via the GET endpoint.
+     * Publishes a basket creation event to Kafka.
      *
-     * @param basket the newly created basket
+     * @param basket the created basket
      */
     private void sendMessage(final Basket basket) {
         try {
             BasketEvent event = new BasketEvent();
             event.setBasketId(basket.getBasketId());
             event.setEventType("BASKET_CREATED");
+
             kafkaService.publishEvent(event);
-            LOGGER.info("BasketEvent successfully published for basketId=" + basket.getBasketId());
+            LOGGER.info("BasketEvent published for basketId=" + basket.getBasketId());
+
         } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not publish basket event " + e.getMessage(), e);
+            LOGGER.log(Level.SEVERE, "Could not publish basket event", e);
         }
     }
 }

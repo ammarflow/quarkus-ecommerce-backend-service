@@ -27,7 +27,7 @@ public class BasketItemEntity {
     private String productType;
 
     @ManyToOne
-    @JoinColumn(name = "basket_id", nullable = false)
+    @JoinColumn(name = "basketId", nullable = false)
     private BasketEntity basket;
 
     /**
