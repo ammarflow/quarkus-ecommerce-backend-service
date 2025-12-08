@@ -44,7 +44,7 @@ public class OrderService implements OrderServiceApi {
     private UUID getCurrentUserId() {
         try {
             return UUID.fromString(identity.getPrincipal().getName());
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (IllegalArgumentException e) {
             return UUID.randomUUID();
         }
     }
