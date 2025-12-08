@@ -4,6 +4,13 @@ import jakarta.persistence.*;
 
 import java.util.UUID;
 
+/**
+ * Represents an Item within an e-commerce order, mapping to the "order_items" table.
+ *
+ * <p>This entity captures a snapshot of the product details (name, price, description)
+ * at the time the order was placed, ensuring that the order history remains accurate
+ * even if the original product catalog changes later.
+ */
 @Entity
 @Table(name = "order_items")
 public class OrderItemEntity {
@@ -24,6 +31,11 @@ public class OrderItemEntity {
     @JoinColumn(name = "order_ref_id")
     private OrderEntity order;
 
+    /**
+     * The relationship mapping to the parent {@link OrderEntity}.
+     * This defines the Many-to-One link: many items belong to one order.
+     * The foreign key column is named 'order_ref_id'.
+     */
     public OrderItemEntity() {
     }
 
@@ -35,7 +47,7 @@ public class OrderItemEntity {
         return productId;
     }
 
-    public void setProductId(UUID productId) {
+    public void setProductId(final UUID productId) {
         this.productId = productId;
     }
 
@@ -43,7 +55,7 @@ public class OrderItemEntity {
         return productName;
     }
 
-    public void setProductName(String productName) {
+    public void setProductName(final String productName) {
         this.productName = productName;
     }
 
@@ -59,7 +71,7 @@ public class OrderItemEntity {
         return shortDescription;
     }
 
-    public void setShortDescription(String shortDescription) {
+    public void setShortDescription(final String shortDescription) {
         this.shortDescription = shortDescription;
     }
 
@@ -67,7 +79,7 @@ public class OrderItemEntity {
         return longDescription;
     }
 
-    public void setLongDescription(String longDescription) {
+    public void setLongDescription(final String longDescription) {
         this.longDescription = longDescription;
     }
 
@@ -75,7 +87,7 @@ public class OrderItemEntity {
         return pricePerItem;
     }
 
-    public void setPricePerItem(double pricePerItem) {
+    public void setPricePerItem(final double pricePerItem) {
         this.pricePerItem = pricePerItem;
     }
 
@@ -83,7 +95,7 @@ public class OrderItemEntity {
         return productType;
     }
 
-    public void setProductType(String productType) {
+    public void setProductType(final String productType) {
         this.productType = productType;
     }
 }

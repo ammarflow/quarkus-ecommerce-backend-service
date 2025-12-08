@@ -74,7 +74,7 @@ public class KafkaMessageConsumer {
             Basket basket = checkoutServiceApi.getBasket(basketId, headers);
             orderService.handleNewOrder(basket);
 
-        } catch (IOException | RuntimeException | ApiException e) {
+        } catch (IOException | ApiException e) {
             LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
         }
     }

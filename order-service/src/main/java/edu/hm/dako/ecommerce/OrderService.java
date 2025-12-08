@@ -8,9 +8,17 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
+
 import java.util.*;
 import java.util.logging.Logger;
 
+/**
+ * Service implementation for managing orders.
+ *
+ * <p>This service handles the lifecycle of orders including creation, retrieval,
+ * and cancellation. It also enforces security checks to ensure only authorized
+ * users can access or modify specific orders.
+ */
 @ApplicationScoped
 @Transactional
 public class OrderService implements OrderServiceApi {
@@ -36,7 +44,7 @@ public class OrderService implements OrderServiceApi {
     private UUID getCurrentUserId() {
         try {
             return UUID.fromString(identity.getPrincipal().getName());
-        } catch (Exception e) {
+        } catch (IllegalArgumentException | NullPointerException e) {
             return UUID.randomUUID();
         }
     }
@@ -75,6 +83,7 @@ public class OrderService implements OrderServiceApi {
     }
 
     @Override
+    @SuppressWarnings("checkstyle:IllegalCatch")
     public void cancelOrder(String orderIdString, String authorizationHeaderValue) {
         verifyThatUserIsLoggedIn();
 
@@ -105,6 +114,15 @@ public class OrderService implements OrderServiceApi {
         }
     }
 
+    /**
+     * Processes a new order from a shopping basket.
+     *
+     * <p>Converts the basket items into a persistent order entity and saves it
+     * to the database. If creation fails, the transaction is rolled back.
+     *
+     * @param basket The shopping basket containing items to order.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
     public void handleNewOrder(Basket basket) {
         UUID localOrderId = UUID.randomUUID();
 

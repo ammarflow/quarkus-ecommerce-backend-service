@@ -7,7 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
- * This class tests sending messages to the Kafka message broker, therefore it will only succeed when the message broker is running.
+ * This class tests sending messages to the Kafka message broker,
+ * therefore it will only succeed when the message broker is running.
  * In case running these tests via IntelliJ causes issues, you can try to run them via Maven:
  * mvnw -pl order-service -Dtest=KafkaMessageSenderTest -DrunDisabledTests=true test
  */
@@ -27,7 +28,8 @@ public class KafkaMessageSenderTest {
         String someData = "TestData";
         kafkaService.publishEvent(someData);
         // The Quarkus Test framework will automatically start the Order Service in the background,
-        // so we need to wait a bit to ensure the message is received by the KafkaMessageConsumer class before the test ends
+        // so we need to wait a bit to ensure the message
+        // is received by the KafkaMessageConsumer class before the test ends
         // and the application is shut down.
         Thread.sleep(5000);
     }

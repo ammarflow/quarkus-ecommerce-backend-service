@@ -9,10 +9,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * A utility class responsible for mapping data structures related to an order.
+ *
+ * <p>It converts the transient business model of a {@link Basket} (received from the
+ * checkout service) into the persistent {@link OrderEntity} used for storage
+ * in the e-commerce database.
+ */
 @ApplicationScoped
 public class OrderMapper {
 
-    public OrderEntity toEntity(Basket basket, UUID localOrderId) {
+    /**
+     * Converts a transient {@link Basket} object into a persistent {@link OrderEntity}.
+     *
+     * <p>This method performs the main conversion, setting common order attributes
+     * like total price, user ID, payment ID, and initializing the list of order items.
+     *
+     * @param basket The source basket object containing checkout details.
+     * @param localOrderId The unique order ID generated locally for the new OrderEntity.
+     * @return A fully populated {@link OrderEntity} ready for persistence.
+     */
+    public OrderEntity toEntity(Basket basket, final UUID localOrderId) {
         OrderEntity newOrder = new OrderEntity();
 
         newOrder.setOrderId(localOrderId);

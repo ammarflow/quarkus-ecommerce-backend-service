@@ -6,6 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Represents an Order entity in the e-commerce system,
+ * mapping to the "orders" table in the database.
+ *
+ * <p>This entity contains all necessary information about a customer's order,
+ * including its total price, associated items, payment details, and
+ * references to inventory reservations.
+ */
 @Entity
 @Table(name = "orders")
 public class OrderEntity {
@@ -38,7 +46,7 @@ public class OrderEntity {
         return orderId;
     }
 
-    public void setOrderId(UUID orderID) {
+    public void setOrderId(final UUID orderID) {
         this.orderId = orderID;
     }
 
@@ -62,13 +70,15 @@ public class OrderEntity {
         return paymentId;
     }
 
-    public void setPaymentId(UUID paymentId) { this.paymentId = paymentId; }
+    public void setPaymentId(final UUID paymentId) {
+        this.paymentId = paymentId;
+    }
 
     public List<UUID> getReservationIds() {
         return reservationIds;
     }
 
-    public void setReservationIds(List<UUID> reservationIds) {
+    public void setReservationIds(final List<UUID> reservationIds) {
         this.reservationIds = reservationIds;
     }
 }
