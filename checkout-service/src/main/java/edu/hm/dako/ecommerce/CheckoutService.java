@@ -81,12 +81,12 @@ public class CheckoutService implements CheckoutServiceApi {
             throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Order Service not allowed to access baskets");
         }
 
-        BasketEntity entity = dbService.getBasket(basketId);
-        if (entity == null) {
+        BasketEntity basketEntity = dbService.getBasket(basketId);
+        if (basketEntity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Basket not found for ID: " + basketId);
         }
 
-        return basketMapper.toBasket(entity);
+        return basketMapper.toBasket(basketEntity);
     }
 
     /**
