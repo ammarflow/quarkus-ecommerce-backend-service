@@ -16,12 +16,12 @@ public class OrderEntity {
     private UUID orderId;
     private UUID userId;
     private double orderTotalPrice;
-    private String paymentId;
+    private UUID paymentId;
 
     @ElementCollection(fetch = FetchType.EAGER) // Bessern?
     @CollectionTable(name = "order_reservation_ids", joinColumns = @JoinColumn(name = "order_id"))
     @Column(name = "reservation_id")
-    private List<String> reservationIds = new ArrayList<>();
+    private List<UUID> reservationIds = new ArrayList<>();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
@@ -58,19 +58,17 @@ public class OrderEntity {
         this.items = items;
     }
 
-    public String getPaymentId() {
+    public UUID getPaymentId() {
         return paymentId;
     }
 
-    public void setPaymentId(String paymentId) {
-        this.paymentId = paymentId;
-    }
+    public void setPaymentId(UUID paymentId) { this.paymentId = paymentId; }
 
-    public List<String> getReservationIds() {
+    public List<UUID> getReservationIds() {
         return reservationIds;
     }
 
-    public void setReservationIds(List<String> reservationIds) {
+    public void setReservationIds(List<UUID> reservationIds) {
         this.reservationIds = reservationIds;
     }
 }

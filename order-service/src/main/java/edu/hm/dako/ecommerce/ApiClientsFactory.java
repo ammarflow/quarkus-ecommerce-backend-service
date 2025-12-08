@@ -9,7 +9,6 @@ import jakarta.enterprise.context.ApplicationScoped;
  */
 @ApplicationScoped
 public class ApiClientsFactory {
-
     /**
      * Initializes the ApiClient with the provided base path.
      * * @param basePath The base URL of the target service (e.g., http://localhost:8083).

@@ -1,10 +1,8 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.model.Order;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 
@@ -53,8 +51,10 @@ public class DBService {
      * Wird vom OrderService (cancelOrder) aufgerufen.
      */
     public OrderEntity findOrderByOrderId(UUID orderId) {
-        return em.find(OrderEntity.class, orderId);
-    }
+        TypedQuery<OrderEntity> query = em.createQuery(
+                "SELECT o FROM OrderEntity o WHERE o.orderId = :orderId", OrderEntity.class);
+        query.setParameter("orderId", orderId);
+        return query.getResultStream().findFirst().orElse(null);    }
 
     /**
      * Löscht eine Order aus der Datenbank.
@@ -68,8 +68,5 @@ public class DBService {
             em.remove(order);
             LOGGER.info("Deleted order: " + order.getOrderId());
         }
-    }
-
-    public void createEntity(String messageData) {
     }
 }

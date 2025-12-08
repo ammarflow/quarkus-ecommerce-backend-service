@@ -1,22 +1,16 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.OrderServiceApi;
+import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.model.*;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.SecurityContext;
-
 import java.util.*;
 import java.util.logging.Logger;
 
-/**
- * This class implements the REST endpoints described in the
- * src/main/resources/order-openapi.yaml Open API specification.
- */
 @ApplicationScoped
 @Transactional
 public class OrderService implements OrderServiceApi {
@@ -24,59 +18,51 @@ public class OrderService implements OrderServiceApi {
 
     @Inject
     private DBService dbService;
-
     @Inject
     private SecurityIdentity identity;
+    @Inject
+    private OrderMapper orderMapper;
 
-    private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
-        return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
+    private void verifyThatUserIsLoggedIn() {
+        if (identity == null || identity.isAnonymous() || identity.getPrincipal().getName() == null) {
+            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED, "Authentication required.", "Unauthorized");
+        }
     }
 
     private boolean verifyThatUserIsInRole(final String roleName) {
-        return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
+        return identity != null && !identity.isAnonymous() && identity.hasRole(roleName);
     }
 
     private UUID getCurrentUserId() {
-        String tokenString = identity.getPrincipal().getName();
         try {
-            return UUID.fromString(tokenString);
-        } catch (IllegalArgumentException e) {
-            LOGGER.warning("Token User-ID ist keine UUID: " + tokenString);
+            return UUID.fromString(identity.getPrincipal().getName());
+        } catch (Exception e) {
             return UUID.randomUUID();
         }
     }
 
     @Override
     public GetOrders200Response getOrders(String authorizationHeaderValue) {
-        if (!verifyThatUserIsLoggedIn()) {
-            throw new WebApplicationException("User is not logged in", Response.Status.UNAUTHORIZED);
-        }
-        UUID userId = getCurrentUserId();
+        verifyThatUserIsLoggedIn();
 
-        LOGGER.info("Fetching orders for user: " + userId);
-
-        List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
-
+        List<OrderEntity> entities = dbService.findOrdersByUserId(getCurrentUserId());
         List<Order> apiOrders = new ArrayList<>();
 
         for (OrderEntity entity : entities) {
             Order dto = new Order();
-
             dto.setOrderId(entity.getOrderId());
             dto.setOrderTotalPrice(entity.getOrderTotalPrice());
             dto.setUserId(entity.getUserId());
 
             List<OrderItem> itemDtos = new ArrayList<>();
             if (entity.getItems() != null) {
-                for (OrderItemEntity itemEntity : entity.getItems()) {
-                    OrderItem itemDto = new OrderItem();
-
-                    itemDto.setProductId(itemEntity.getProductId());
-                    itemDto.setProductName(itemEntity.getProductName());
-                    itemDto.setQuantity(itemEntity.getQuantity());
-                    itemDto.setPricePerItem(itemEntity.getPricePerItem());
-
-                    itemDtos.add(itemDto);
+                for (OrderItemEntity ie : entity.getItems()) {
+                    OrderItem io = new OrderItem();
+                    io.setProductId(ie.getProductId());
+                    io.setProductName(ie.getProductName());
+                    io.setQuantity(ie.getQuantity());
+                    io.setPricePerItem(ie.getPricePerItem());
+                    itemDtos.add(io);
                 }
             }
             dto.setItems(itemDtos);
@@ -85,35 +71,50 @@ public class OrderService implements OrderServiceApi {
 
         GetOrders200Response response = new GetOrders200Response();
         response.setOrders(apiOrders);
-
         return response;
     }
 
     @Override
-    public void cancelOrder(String orderId, String authorizationHeaderValue) {
-        if (!verifyThatUserIsLoggedIn()) {
-            throw new WebApplicationException("User not logged in", Response.Status.UNAUTHORIZED);
+    public void cancelOrder(String orderIdString, String authorizationHeaderValue) {
+        verifyThatUserIsLoggedIn();
+
+        UUID orderId;
+        try {
+            orderId = UUID.fromString(orderIdString);
+        } catch (IllegalArgumentException e) {
+            ErrorFactory.createAndThrow(Response.Status.BAD_REQUEST, "Invalid Order ID format.", "Bad Request");
+            return;
         }
 
-        UUID id = UUID.fromString(orderId);
-        UUID userId = UUID.fromString(identity.getPrincipal().getName());
-
-        LOGGER.info("Request to cancel order: " + id);
-
-        OrderEntity order = dbService.findOrderByOrderId(id);
-
+        OrderEntity order = dbService.findOrderByOrderId(orderId);
         if (order == null) {
-            throw new WebApplicationException("Order not found", Response.Status.NOT_FOUND);
+            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND, "Order not found.", "Not Found");
         }
 
-        boolean isOwner = userId.equals(order.getUserId());
+        boolean isOwner = getCurrentUserId().equals(order.getUserId());
         boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
-
         if (!isOwner && !isAdmin) {
-            throw new WebApplicationException("Forbidden: Not your order", Response.Status.FORBIDDEN);
+            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN, "Permission denied.", "Forbidden");
         }
 
-        dbService.deleteOrder(order);
+        try {
+            dbService.deleteOrder(order);
+        } catch (Exception e) {
+            LOGGER.severe("Error deleting order: " + e.getMessage());
+            ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR, "Database Error", "Internal Server Error");
+        }
     }
 
+    public void handleNewOrder(Basket basket) {
+        UUID localOrderId = UUID.randomUUID();
+
+        try {
+            OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
+            dbService.createOrder(newOrder);
+            LOGGER.info("Order created successfully: " + localOrderId);
+        } catch (Exception e) {
+            LOGGER.severe("Order creation failed: " + e.getMessage());
+            throw new RuntimeException("Order creation failed", e);
+        }
+    }
 }

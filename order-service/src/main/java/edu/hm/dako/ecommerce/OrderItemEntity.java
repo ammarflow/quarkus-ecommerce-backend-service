@@ -27,15 +27,8 @@ public class OrderItemEntity {
     public OrderItemEntity() {
     }
 
-    public OrderItemEntity(UUID productId, String productName, String shortDescription, String longDescription,
-                           int quantity, double pricePerItem, String productType) {
-        this.productId = productId;
-        this.productName = productName;
-        this.shortDescription = shortDescription;
-        this.longDescription = longDescription;
-        this.quantity = quantity;
-        this.pricePerItem = pricePerItem;
-        this.productType = productType;
+    public void setOrder(OrderEntity order) {
+        this.order = order;
     }
 
     public UUID getProductId() {
@@ -58,7 +51,9 @@ public class OrderItemEntity {
         return quantity;
     }
 
-    public void setQuantity(int quantity) { this.quantity = quantity; }
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
 
     public String getShortDescription() {
         return shortDescription;
@@ -68,7 +63,9 @@ public class OrderItemEntity {
         this.shortDescription = shortDescription;
     }
 
-    public String getLongDescription() { return longDescription; }
+    public String getLongDescription() {
+        return longDescription;
+    }
 
     public void setLongDescription(String longDescription) {
         this.longDescription = longDescription;
@@ -89,6 +86,4 @@ public class OrderItemEntity {
     public void setProductType(String productType) {
         this.productType = productType;
     }
-
-    public void setOrder(OrderEntity order) { this.order = order;}
 }
