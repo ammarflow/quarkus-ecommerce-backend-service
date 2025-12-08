@@ -1,12 +1,15 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.checkout.CheckoutServiceApi;
-//import edu.hm.dako.checkout.model.Basket;
+import edu.hm.dako.checkout.model.Basket;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
+
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -16,13 +19,13 @@ public class KafkaMessageConsumer {
 
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
-//    @Inject
-//    private OrderService orderService;
-//
-//    @Inject
-//    private KeycloakOidcClient keycloakOidcClient;
-//
-      private final CheckoutServiceApi checkoutServiceApi;
+    @Inject
+    private OrderService orderService;
+
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient;
+
+    private final CheckoutServiceApi checkoutServiceApi;
 
     @Inject
     public KafkaMessageConsumer(ApiClientsFactory apiClientsFactory) {
@@ -41,12 +44,16 @@ public class KafkaMessageConsumer {
             return;
         }
 
-//        try {
-//            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
-//            Basket basket = checkoutServiceApi.getBasket(basketId, "Bearer " + serviceToken);
-//            orderService.handleNewOrder(basket);
-//        } catch (Exception e) {
-//            LOGGER.severe("Error processing Basket " + basketId + ": " + e.getMessage());
-//        }
+        try {
+            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
+
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Authorization", "Bearer " + serviceToken);
+            Basket basket = checkoutServiceApi.getBasket(basketId, headers);
+            orderService.handleNewOrder(basket);
+
+        } catch (Exception e) {
+            LOGGER.severe("Error processing Basket " + basketId + ": " + e.getMessage());
+        }
     }
 }
