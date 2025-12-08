@@ -1,43 +1,81 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiException;
+import edu.hm.dako.checkout.CheckoutServiceApi;
+import edu.hm.dako.checkout.model.Basket;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * This class consumes messages from a Kafka message broker.
+ * Consumes messages from the Kafka messaging system to process new orders asynchronously.
+ *
+ * <p>
+ * This consumer listens to the "orders" topic. Upon receiving a message containing a basket ID,
+ * it retrieves the full basket data from the Checkout Service and triggers the local creation
+ * of the order entity.
  */
-@Transactional
 @ApplicationScoped
 public class KafkaMessageConsumer {
 
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
     @Inject
-    private ObjectMapper objectMapper;
+    private OrderService orderService;
 
     @Inject
-    private DBService dbService;
+    private KeycloakOidcClient keycloakOidcClient;
+
+    private final CheckoutServiceApi checkoutServiceApi;
 
     /**
-     * This method is called whenever a new message is available in the Kafka message broker.
+     * Constructor for dependency injection.
+     * Initializes the REST client for the checkout service.
      *
-     * @param messageData - the message data that was received from the Kafka message broker.
-     * @throws JsonProcessingException - in case the data could not be parsed.
+     * @param apiClientsFactory The factory used to create API clients for external service communication.
+     */
+    @Inject
+    public KafkaMessageConsumer(ApiClientsFactory apiClientsFactory) {
+        this.checkoutServiceApi = new CheckoutServiceApi(apiClientsFactory.getApiClient("http://localhost:8083"));
+    }
+
+    /**
+     * Processes incoming Kafka messages containing a Basket ID.
+     *
+     * @param messageData The raw message payload, expected to be a UUID string representing the basket ID.
      */
     @Blocking
     @Incoming("orders")
-    public void process(final String messageData) throws JsonProcessingException, ApiException {
-        LOGGER.info("Successfully received data received from Checkout " + messageData);
+    @Transactional
+    public void process(final String messageData) {
+        String rawId = messageData.replace("\"", "");
+        UUID basketId;
+        try {
+            basketId = UUID.fromString(rawId);
+        } catch (IllegalArgumentException e) {
+            LOGGER.log(Level.SEVERE, "Received invalid UUID format in Kafka message: {0}", rawId);
+            return;
+        }
 
-        // Create Entity if DB Persistence should be used
-        dbService.createEntity(messageData);
+        try {
+            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Authorization", "Bearer " + serviceToken);
+
+            Basket basket = checkoutServiceApi.getBasket(basketId, headers);
+            orderService.handleNewOrder(basket);
+
+        } catch (IOException | ApiException e) {
+            LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
+        }
     }
 }
