@@ -12,7 +12,6 @@ import java.util.UUID;
  * This service interacts with the in-memory H2 database and provides
  * basic persistence operations for baskets and basket items.
  */
-@Transactional
 @ApplicationScoped
 public class DBService {
 
@@ -28,11 +27,10 @@ public class DBService {
      * Persists the given basket in the database.
      *
      * @param basket BasketEntity to persist
-     * @return the persisted BasketEntity
      */
-    public BasketEntity createBasket(final BasketEntity basket) {
+    @Transactional
+    public void createBasket(final BasketEntity basket) {
         em.persist(basket);
-        return basket;
     }
 
     /**

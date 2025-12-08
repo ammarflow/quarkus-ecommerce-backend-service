@@ -38,7 +38,7 @@ public class BasketEntity {
         return basketId;
     }
 
-    public void setBasketId(UUID basketId) {
+    public void setBasketId(final UUID basketId) {
         this.basketId = basketId;
     }
 
@@ -46,7 +46,7 @@ public class BasketEntity {
         return userId;
     }
 
-    public void setUserId(UUID userId) {
+    public void setUserId(final UUID userId) {
         this.userId = userId;
     }
 
@@ -54,7 +54,7 @@ public class BasketEntity {
         return totalPrice;
     }
 
-    public void setTotalPrice(double totalPrice) {
+    public void setTotalPrice(final double totalPrice) {
         this.totalPrice = totalPrice;
     }
 
@@ -62,7 +62,7 @@ public class BasketEntity {
         return paymentId;
     }
 
-    public void setPaymentId(UUID paymentId) {
+    public void setPaymentId(final UUID paymentId) {
         this.paymentId = paymentId;
     }
 
@@ -70,7 +70,7 @@ public class BasketEntity {
         return reservationId;
     }
 
-    public void setReservationId(UUID reservationId) {
+    public void setReservationId(final UUID reservationId) {
         this.reservationId = reservationId;
     }
 
@@ -78,7 +78,7 @@ public class BasketEntity {
         return items;
     }
 
-    public void setItems(List<BasketItemEntity> items) {
+    public void setItems(final List<BasketItemEntity> items) {
         this.items = items;
     }
 }

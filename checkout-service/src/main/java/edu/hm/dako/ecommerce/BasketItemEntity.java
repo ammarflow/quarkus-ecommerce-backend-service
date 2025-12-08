@@ -27,7 +27,7 @@ public class BasketItemEntity {
     private String productType;
 
     @ManyToOne
-    @JoinColumn(name = "basket_id", nullable = false)
+    @JoinColumn(name = "basketId", nullable = false)
     private BasketEntity basket;
 
     /**
@@ -42,7 +42,7 @@ public class BasketItemEntity {
         return basketItemId;
     }
 
-    public void setBasketItemId(UUID basketItemId) {
+    public void setBasketItemId(final UUID basketItemId) {
         this.basketItemId = basketItemId;
     }
 
@@ -50,7 +50,7 @@ public class BasketItemEntity {
         return productId;
     }
 
-    public void setProductId(UUID productId) {
+    public void setProductId(final UUID productId) {
         this.productId = productId;
     }
 
@@ -58,7 +58,7 @@ public class BasketItemEntity {
         return amount;
     }
 
-    public void setAmount(int amount) {
+    public void setAmount(final int amount) {
         this.amount = amount;
     }
 
@@ -66,7 +66,7 @@ public class BasketItemEntity {
         return name;
     }
 
-    public void setName(String name) {
+    public void setName(final String name) {
         this.name = name;
     }
 
@@ -74,7 +74,7 @@ public class BasketItemEntity {
         return price;
     }
 
-    public void setPrice(double price) {
+    public void setPrice(final double price) {
         this.price = price;
     }
 
@@ -82,7 +82,7 @@ public class BasketItemEntity {
         return shortDesc;
     }
 
-    public void setShortDesc(String shortDesc) {
+    public void setShortDesc(final String shortDesc) {
         this.shortDesc = shortDesc;
     }
 
@@ -90,7 +90,7 @@ public class BasketItemEntity {
         return description;
     }
 
-    public void setDescription(String description) {
+    public void setDescription(final String description) {
         this.description = description;
     }
 
@@ -98,7 +98,7 @@ public class BasketItemEntity {
         return productType;
     }
 
-    public void setProductType(String productType) {
+    public void setProductType(final String productType) {
         this.productType = productType;
     }
 
@@ -106,7 +106,7 @@ public class BasketItemEntity {
         return basket;
     }
 
-    public void setBasket(BasketEntity basket) {
+    public void setBasket(final BasketEntity basket) {
         this.basket = basket;
     }
 }
