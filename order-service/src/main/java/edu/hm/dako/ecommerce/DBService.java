@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
- * This service can be used to interact with an in-memory relational database called H2.
+ * Service for interacting with the in-memory relational database (H2) via JPA.
  */
 @Transactional
 @ApplicationScoped
@@ -22,11 +22,14 @@ public class DBService {
     private EntityManager em;
 
     /**
-     * Speichert eine neue Order in der Datenbank.
-     * Wird vom KafkaMessageConsumer genutzt.
+     * Persists a new order in the database.
+     * Ensures bidirectional relationships between Order and OrderItems are set.
+     *
+     * @param order The order entity to save.
      */
     public void createOrder(OrderEntity order) {
-        if (order.getItems() != null) { // Rückverweis
+        if (order.getItems() != null) {
+            // Set back-reference for items
             for (OrderItemEntity item : order.getItems()) {
                 item.setOrder(order);
             }
@@ -36,8 +39,10 @@ public class DBService {
     }
 
     /**
-     * Findet alle Bestellungen eines bestimmten Users.
-     * Wird vom OrderService (getOrders) aufgerufen.
+     * Retrieves all orders belonging to a specific user.
+     *
+     * @param userId The UUID of the user.
+     * @return A list of orders for the user.
      */
     public List<OrderEntity> findOrdersByUserId(UUID userId) {
         TypedQuery<OrderEntity> query = em.createQuery(
@@ -47,26 +52,31 @@ public class DBService {
     }
 
     /**
-     * Findet eine einzelne Order anhand der UUID.
-     * Wird vom OrderService (cancelOrder) aufgerufen.
+     * Finds a specific order by its public logical UUID.
+     *
+     * @param orderId The public UUID of the order.
+     * @return The OrderEntity if found, otherwise null.
      */
     public OrderEntity findOrderByOrderId(UUID orderId) {
         TypedQuery<OrderEntity> query = em.createQuery(
                 "SELECT o FROM OrderEntity o WHERE o.orderId = :orderId", OrderEntity.class);
         query.setParameter("orderId", orderId);
-        return query.getResultStream().findFirst().orElse(null);    }
+        return query.getResultStream().findFirst().orElse(null);
+    }
 
     /**
-     * Löscht eine Order aus der Datenbank.
-     * Wird vom OrderService (cancelOrder) aufgerufen.
+     * Removes an order from the database.
+     * Handles detached entities by merging them before removal.
+     *
+     * @param order The order entity to delete.
      */
     public void deleteOrder(OrderEntity order) {
-        if (order != null) {
-            if (!em.contains(order)) {
-                order = em.merge(order);
-            }
-            em.remove(order);
-            LOGGER.info("Deleted order: " + order.getOrderId());
+        OrderEntity managedOrder = order;
+        if (!em.contains(order)) {
+            managedOrder = em.merge(order);
         }
+        em.remove(managedOrder);
+        LOGGER.info("Deleted order: " + managedOrder.getOrderId());
+
     }
 }
