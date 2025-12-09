@@ -154,7 +154,7 @@ public class OrderService implements OrderServiceApi {
         try {
             OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
 
-            String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
+            // String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
 
             // productServiceApi.confirmReservations(basket.getReservationId(), token);
 
@@ -166,8 +166,9 @@ public class OrderService implements OrderServiceApi {
         } catch (PersistenceException e) {
             LOGGER.severe("Database failed to create order: " + e.getMessage());
             throw e;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
+//       catch (IOException e) {
+//            throw new RuntimeException(e);
+//        }
     }
 }
