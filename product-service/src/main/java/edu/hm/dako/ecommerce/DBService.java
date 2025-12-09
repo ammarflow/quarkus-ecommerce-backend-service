@@ -32,7 +32,7 @@ public class DBService {
      *
      * @param entity - the entity object to be saved
      */
-    public void persist(Object entity) {
+    public void persist(final Object entity) {
         em.persist(entity);
     }
 
@@ -41,7 +41,7 @@ public class DBService {
      *
      * @param entity - the entity object to be deleted
      */
-    public void remove(Object entity) {
+    public void remove(final Object entity) {
         em.remove(entity);
     }
 
@@ -98,6 +98,18 @@ public class DBService {
         }
 
         return em.find(ReservationEntity.class, id.toString());
+    }
+
+    /**
+     * Fetches all Reservation entities from the database.
+     * Required for the background scheduler to find and prune expired reservations.
+     *
+     * @return a List containing all reservations
+     */
+    public List<ReservationEntity> getAllReservations() {
+        TypedQuery<ReservationEntity> query = em.createQuery("SELECT r FROM ReservationEntity r", ReservationEntity.class);
+
+        return query.getResultList();
     }
 
 }

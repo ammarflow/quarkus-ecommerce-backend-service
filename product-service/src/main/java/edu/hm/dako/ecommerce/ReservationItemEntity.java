@@ -52,19 +52,19 @@ public class ReservationItemEntity {
         return reservation;
     }
 
-    public void setId(Long id) {
+    public void setId(final Long id) {
         this.id = id;
     }
 
-    public void setProductId(UUID productId) {
+    public void setProductId(final UUID productId) {
         this.productId = productId;
     }
 
-    public void setQuantity(Integer quantity) {
+    public void setQuantity(final Integer quantity) {
         this.quantity = quantity;
     }
 
-    public void setReservation(ReservationEntity reservation) {
+    public void setReservation(final ReservationEntity reservation) {
         this.reservation = reservation;
     }
 }
