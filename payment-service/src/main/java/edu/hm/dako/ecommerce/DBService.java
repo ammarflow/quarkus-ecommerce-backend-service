@@ -3,14 +3,10 @@ package edu.hm.dako.ecommerce;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.transaction.Transactional;
-
-import java.util.List;
 
 /**
  * This service can be used to interact with an in-memory relational database called H2.
  */
-@Transactional
 @ApplicationScoped
 public class DBService {
 
@@ -23,11 +19,11 @@ public class DBService {
     private EntityManager em;
 
     /**
-     * Creates a new credit entry for a user with an initial balance.
-     * This is typically called when a user is registered via the Keycloak webhook.
+     * Creates a new credit account for a user with an initial balance.
+     * The new entity is persisted to the database.
      *
-     * @param userId The unique identifier of the user (from Keycloak).
-     * @param initialBalance The starting credit amount for the user.
+     * @param userId         The unique identifier of the user.
+     * @param initialBalance The starting balance for the user.
      */
     public void createUserCredit(String userId, double initialBalance) {
         UserCredit credit = new UserCredit(userId, initialBalance);
@@ -35,9 +31,10 @@ public class DBService {
     }
 
     /**
-     * Retrieves the credit information for a specific user.
+     * Retrieves a user's credit account by their User ID.
+     * Uses the EntityManager to find the entity by its primary key.
      *
-     * @param userId The unique identifier of the user.
+     * @param userId The unique identifier of the user (Primary Key).
      * @return The UserCredit entity if found, otherwise null.
      */
     public UserCredit getUserCredit(String userId) {
@@ -45,10 +42,10 @@ public class DBService {
     }
 
     /**
-     * Updates an existing user credit entry in the database.
-     * This is used to persist changes to the balance after a transaction or refund.
+     * Updates an existing user credit account in the database.
+     * Merges the state of the provided entity into the current persistence context.
      *
-     * @param credit The UserCredit entity with the updated balance.
+     * @param credit The UserCredit entity containing the updated balance.
      */
     public void updateUserCredit(UserCredit credit) {
         em.merge(credit);
@@ -56,33 +53,11 @@ public class DBService {
 
     /**
      * Persists a new payment transaction record to the database.
-     * This entity stores the history of a payment (not to be confused with the API DTO).
      *
-     * @param transaction The PaymentTransactionEntity to be saved.
+     * @param transactionEntity The transaction entity details to be saved.
      */
-    public void saveTransaction(PaymentTransactionEntity transaction) {
-        em.persist(transaction);
-    }
-
-    /**
-     * Retrieves all payment transactions stored in the database.
-     * This method is primarily used for administrative purposes or balance calculation.
-     *
-     * @return A list of all PaymentTransactionEntity objects.
-     */
-    public List<PaymentTransactionEntity> getAllTransactions() {
-        return em.createQuery("SELECT t  FROM PaymentTransactionEntity t", PaymentTransactionEntity.class).getResultList();
-    }
-
-    /**
-     * Finds a transaction by its public UUID string (transactionId).
-     * * @param transactionId The public UUID string of the transaction.
-     * @return The PaymentTransactionEntity if found, otherwise null.
-     */
-    public PaymentTransactionEntity findTransactionByPublicId(String transactionId) {
-        return em.createQuery("SELECT t FROM PaymentTransactionEntity t WHERE t.transactionId = :tid", PaymentTransactionEntity.class)
-                .setParameter("tid", transactionId)
-                .getResultStream().findFirst().orElse(null);
+    public void saveTransaction(TransactionEntity transactionEntity) {
+        em.persist(transactionEntity);
     }
 
 }

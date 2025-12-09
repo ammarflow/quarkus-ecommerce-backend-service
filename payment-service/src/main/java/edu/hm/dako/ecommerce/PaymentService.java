@@ -126,7 +126,7 @@ public class PaymentService implements PaymentServiceApi {
         credit.setBalance(currentBalance - amount);
         dbService.updateUserCredit(credit);
 
-        PaymentTransactionEntity entity = new PaymentTransactionEntity();
+        TransactionEntity entity = new TransactionEntity();
         entity.setTransactionId(UUID.randomUUID().toString());
         entity.setUserId(customerId);
         entity.setAmount(amount);

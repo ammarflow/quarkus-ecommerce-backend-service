@@ -1,51 +1,47 @@
 package edu.hm.dako.ecommerce;
 
-import jakarta.persistence.*;
-import java.util.UUID;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "Transactions")
+@Table(name = "transactions")
 public class TransactionEntity {
-
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue
+    private Long id;
 
-    @Column(nullable = false)
-    private UUID userId;
-
-    @Column(nullable = false)
+    private String transactionId;
+    private String userId;
     private Double amount;
-
-    @Column(nullable = false)
     private String status;
-
-    @Column(nullable = true)
-    private UUID orderId;
+    private String orderId;
 
     public TransactionEntity() {
     }
 
-    public TransactionEntity(UUID userId, Double amount, String status, UUID orderId) {
-        this.userId = userId;
-        this.amount = amount;
-        this.status = status;
-        this.orderId = orderId;
-    }
-
-    public UUID getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(UUID id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
-    public UUID getUserId() {
+    public String getTransactionId() {
+        return transactionId;
+    }
+
+    public void setTransactionId(String transactionId) {
+        this.transactionId = transactionId;
+    }
+
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(UUID userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 
@@ -65,11 +61,11 @@ public class TransactionEntity {
         this.status = status;
     }
 
-    public UUID getOrderId() {
+    public String getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(UUID orderId) {
+    public void setOrderId(String orderId) {
         this.orderId = orderId;
     }
 }
