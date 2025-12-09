@@ -19,8 +19,7 @@ import java.util.logging.Logger;
 /**
  * Consumes messages from the Kafka messaging system to process new orders asynchronously.
  *
- * <p>
- * This consumer listens to the "orders" topic. Upon receiving a message containing a basket ID,
+ * <p>This consumer listens to the "orders" topic. Upon receiving a message containing a basket ID,
  * it retrieves the full basket data from the Checkout Service and triggers the local creation
  * of the order entity.
  */

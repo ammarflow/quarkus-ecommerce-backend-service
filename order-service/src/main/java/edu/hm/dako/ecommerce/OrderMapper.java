@@ -71,6 +71,9 @@ public class OrderMapper {
         item.setProductName(entityItem.getProductName());
         item.setQuantity(entityItem.getQuantity());
         item.setPricePerItem(entityItem.getPricePerItem());
+        item.setLongDescription(entityItem.getLongDescription());
+        item.setShortDescription(entityItem.getShortDescription());
+        item.setProductType(entityItem.getProductType());
         return item;
     }
 
