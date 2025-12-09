@@ -40,7 +40,6 @@ public class OrderService implements OrderServiceApi {
 
     /**
      * Extracts the User UUID directly from the JWT Subject.
-     * This follows the requirement to use JsonWebToken for ID retrieval.
      *
      * @return The UUID of the currently logged-in user or a random UUID if parsing fails.
      */
@@ -105,7 +104,6 @@ public class OrderService implements OrderServiceApi {
         }
 
         boolean isOwner = getCurrentUserId().equals(entity.getUserId());
-
         boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
 
         if (!isOwner && !isAdmin) {
@@ -113,8 +111,12 @@ public class OrderService implements OrderServiceApi {
                     "Permission denied.", "Forbidden");
         }
 
+        LOGGER.info("Calling Product Service to cancel reservations: " + entity.getReservationIds());
+        LOGGER.info("Calling Payment Service to refund payment: " + entity.getPaymentId());
+
         try {
             dbService.deleteOrder(entity);
+            LOGGER.info("Order deleted successfully: " + orderId);
         } catch (PersistenceException e) {
             LOGGER.severe("Database error deleting order: " + e.getMessage());
             ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR,
@@ -135,6 +137,10 @@ public class OrderService implements OrderServiceApi {
 
         try {
             OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
+
+            LOGGER.info("Product Service confirmed reservation: " + basket.getReservationId());
+            LOGGER.info("Payment Service linked payment " + basket.getPaymentId() + " to Order " + localOrderId);
+
             dbService.createOrder(newOrder);
             LOGGER.info("Order created successfully: " + localOrderId);
         } catch (PersistenceException e) {

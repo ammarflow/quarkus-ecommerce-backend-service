@@ -72,10 +72,17 @@ public class KafkaMessageConsumer {
             headers.put("Authorization", "Bearer " + serviceToken);
 
             Basket basket = checkoutServiceApi.getBasket(basketId, headers);
+            // mockGetBasket();
             orderService.handleNewOrder(basket);
 
         } catch (IOException | ApiException e) {
             LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
         }
     }
+
+//    private void mockGetBasket() {
+//        Basket basket = new Basket();
+//        basket.setBasketItems();
+//        return basket;
+//    }
 }
