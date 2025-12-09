@@ -260,7 +260,7 @@ components:
       type: object
       properties:
         authDetails:
-          type: object
+          type: string
           properties:
             userId:
               type: string
