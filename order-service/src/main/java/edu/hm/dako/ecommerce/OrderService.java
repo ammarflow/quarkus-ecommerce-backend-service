@@ -10,7 +10,6 @@ import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
-
 // import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
