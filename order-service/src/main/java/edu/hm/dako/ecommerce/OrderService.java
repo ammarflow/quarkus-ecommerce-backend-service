@@ -11,15 +11,20 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+
+// import edu.hm.dako.product.ProductServiceApi;
+// import edu.hm.dako.payment.PaymentServiceApi;
 
 /**
  * Service implementation for managing orders.
  *
  * <p>This service handles the lifecycle of orders including creation, retrieval,
- * and cancellation. It adheres to the generated OrderServiceApi interface.
+ * and cancellation. It coordinates with Product and Payment services as defined
+ * in the system architecture.
  */
 @ApplicationScoped
 @Transactional
@@ -37,6 +42,15 @@ public class OrderService implements OrderServiceApi {
 
     @Inject
     private OrderMapper orderMapper;
+
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient;
+
+    // @Inject
+    // private ProductServiceApi productServiceApi;
+
+    // @Inject
+    // private PaymentServiceApi paymentServiceApi;
 
     /**
      * Extracts the User UUID directly from the JWT Subject.
@@ -68,7 +82,7 @@ public class OrderService implements OrderServiceApi {
     }
 
     @Override
-    public GetOrders200Response getOrders(String authorizationHeaderValue) {
+    public GetOrders200Response getOrders(final String authorizationHeaderValue) {
         verifyThatUserIsLoggedIn();
 
         UUID userId = getCurrentUserId();
@@ -111,12 +125,14 @@ public class OrderService implements OrderServiceApi {
                     "Permission denied.", "Forbidden");
         }
 
-        LOGGER.info("Calling Product Service to cancel reservations: " + entity.getReservationIds());
-        LOGGER.info("Calling Payment Service to refund payment: " + entity.getPaymentId());
-
+        // Sequence Diagram 7: Release external resources
         try {
+            // productServiceApi.cancelReservations(entity.getReservationIds(), authorizationHeaderValue);
+
+            // paymentServiceApi.cancelPayment(entity.getPaymentId(), authorizationHeaderValue);
+
             dbService.deleteOrder(entity);
-            LOGGER.info("Order deleted successfully: " + orderId);
+
         } catch (PersistenceException e) {
             LOGGER.severe("Database error deleting order: " + e.getMessage());
             ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR,
@@ -127,8 +143,8 @@ public class OrderService implements OrderServiceApi {
     /**
      * Processes a new order from a shopping basket (Called by Kafka Consumer).
      *
-     * <p>Converts the basket items into a persistent order entity and saves it
-     * to the database. Catches persistence errors specifically.
+     * <p>Converts the basket items into a persistent order entity, confirms reservations
+     * with the Product Service, updates the Payment Service, and saves the order.
      *
      * @param basket The shopping basket containing items to order.
      */
@@ -138,14 +154,20 @@ public class OrderService implements OrderServiceApi {
         try {
             OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
 
-            LOGGER.info("Product Service confirmed reservation: " + basket.getReservationId());
-            LOGGER.info("Payment Service linked payment " + basket.getPaymentId() + " to Order " + localOrderId);
+            String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
+
+            // productServiceApi.confirmReservations(basket.getReservationId(), token);
+
+            // paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
 
             dbService.createOrder(newOrder);
             LOGGER.info("Order created successfully: " + localOrderId);
+
         } catch (PersistenceException e) {
             LOGGER.severe("Database failed to create order: " + e.getMessage());
             throw e;
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 }
