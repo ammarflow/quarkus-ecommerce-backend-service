@@ -76,7 +76,7 @@ public class OrderService implements OrderServiceApi {
         List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
 
         List<Order> apiOrders = entities.stream()
-                .map(entity -> orderMapper.toOrder(entity))
+                .map(orderMapper::toOrder)
                 .collect(Collectors.toList());
 
         GetOrders200Response response = new GetOrders200Response();

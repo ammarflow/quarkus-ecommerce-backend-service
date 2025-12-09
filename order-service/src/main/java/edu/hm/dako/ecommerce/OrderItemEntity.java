@@ -31,7 +31,7 @@ public class OrderItemEntity {
     @JoinColumn(name = "order_ref_id")
     private OrderEntity order;
 
-    public void setOrder(OrderEntity order) {
+    public void setOrder(final OrderEntity order) {
         this.order = order;
     }
 
@@ -55,7 +55,7 @@ public class OrderItemEntity {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {
+    public void setQuantity(final int quantity) {
         this.quantity = quantity;
     }
 
