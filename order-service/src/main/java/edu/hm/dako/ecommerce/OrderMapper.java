@@ -28,7 +28,7 @@ public class OrderMapper {
      * @param localOrderId The unique order ID generated locally for the new OrderEntity.
      * @return A fully populated {@link OrderEntity} ready for persistence.
      */
-    public OrderEntity toEntity(Basket basket, final UUID localOrderId) {
+    public OrderEntity toEntity(final Basket basket, final UUID localOrderId) {
         OrderEntity newOrder = new OrderEntity();
 
         newOrder.setOrderId(localOrderId);
@@ -47,7 +47,7 @@ public class OrderMapper {
      * @param entity The entity from the database.
      * @return The Data Transfer Object for the API.
      */
-    public Order toOrder(OrderEntity entity) {
+    public Order toOrder(final OrderEntity entity) {
         if (entity == null) {
             return null;
         }
@@ -65,7 +65,7 @@ public class OrderMapper {
         return order;
     }
 
-    private OrderItem toOrderItem(OrderItemEntity entityItem) {
+    private OrderItem toOrderItem(final OrderItemEntity entityItem) {
         OrderItem item = new OrderItem();
         item.setProductId(entityItem.getProductId());
         item.setProductName(entityItem.getProductName());
@@ -74,7 +74,7 @@ public class OrderMapper {
         return item;
     }
 
-    private List<OrderItemEntity> mapItems(List<BasketItem> basketItems) {
+    private List<OrderItemEntity> mapItems(final List<BasketItem> basketItems) {
         List<OrderItemEntity> items = new ArrayList<>();
 
         for (BasketItem basketItem : basketItems) {

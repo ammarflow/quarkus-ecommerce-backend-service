@@ -44,8 +44,9 @@ public class KafkaMessageConsumer {
      * @param apiClientsFactory The factory used to create API clients for external service communication.
      */
     @Inject
-    public KafkaMessageConsumer(ApiClientsFactory apiClientsFactory) {
-        this.checkoutServiceApi = new CheckoutServiceApi(apiClientsFactory.getApiClient("http://localhost:8083"));
+    public KafkaMessageConsumer(final ApiClientsFactory apiClientsFactory) {
+        this.checkoutServiceApi = new CheckoutServiceApi(apiClientsFactory.getApiClient(
+                "http://localhost:8083"));
     }
 
     /**

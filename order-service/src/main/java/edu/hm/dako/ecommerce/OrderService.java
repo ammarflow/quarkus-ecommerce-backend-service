@@ -85,7 +85,7 @@ public class OrderService implements OrderServiceApi {
     }
 
     @Override
-    public void cancelOrder(String orderIdString, String authorizationHeaderValue) {
+    public void cancelOrder(final String orderIdString, final String authorizationHeaderValue) {
         verifyThatUserIsLoggedIn();
 
         UUID orderId;
@@ -130,7 +130,7 @@ public class OrderService implements OrderServiceApi {
      *
      * @param basket The shopping basket containing items to order.
      */
-    public void handleNewOrder(Basket basket) {
+    public void handleNewOrder(final Basket basket) {
         UUID localOrderId = UUID.randomUUID();
 
         try {

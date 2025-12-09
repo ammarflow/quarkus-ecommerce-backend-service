@@ -54,7 +54,7 @@ public class OrderEntity {
         return orderTotalPrice;
     }
 
-    public void setOrderTotalPrice(double orderTotalPrice) {
+    public void setOrderTotalPrice(final double orderTotalPrice) {
         this.orderTotalPrice = orderTotalPrice;
     }
 
@@ -62,7 +62,7 @@ public class OrderEntity {
         return items;
     }
 
-    public void setItems(List<OrderItemEntity> items) {
+    public void setItems(final List<OrderItemEntity> items) {
         this.items = items;
     }
 
