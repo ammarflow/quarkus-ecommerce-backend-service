@@ -25,8 +25,8 @@ public class DBService {
      * @param userId         The unique identifier of the user.
      * @param initialBalance The starting balance for the user.
      */
-    public void createUserCredit(String userId, double initialBalance) {
-        UserCredit credit = new UserCredit(userId, initialBalance);
+    public void createUserCredit(final String userId, final double initialBalance) {
+        UserCreditEntity credit = new UserCreditEntity(userId, initialBalance);
         em.persist(credit);
     }
 
@@ -35,19 +35,19 @@ public class DBService {
      * Uses the EntityManager to find the entity by its primary key.
      *
      * @param userId The unique identifier of the user (Primary Key).
-     * @return The UserCredit entity if found, otherwise null.
+     * @return The UserCreditEntity entity if found, otherwise null.
      */
-    public UserCredit getUserCredit(String userId) {
-        return em.find(UserCredit.class, userId);
+    public UserCreditEntity getUserCredit(final String userId) {
+        return em.find(UserCreditEntity.class, userId);
     }
 
     /**
      * Updates an existing user credit account in the database.
      * Merges the state of the provided entity into the current persistence context.
      *
-     * @param credit The UserCredit entity containing the updated balance.
+     * @param credit The UserCreditEntity entity containing the updated balance.
      */
-    public void updateUserCredit(UserCredit credit) {
+    public void updateUserCredit(final UserCreditEntity credit) {
         em.merge(credit);
     }
 
@@ -56,8 +56,7 @@ public class DBService {
      *
      * @param transactionEntity The transaction entity details to be saved.
      */
-    public void saveTransaction(TransactionEntity transactionEntity) {
+    public void saveTransaction(final TransactionEntity transactionEntity) {
         em.persist(transactionEntity);
     }
-
 }

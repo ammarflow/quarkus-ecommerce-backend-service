@@ -5,6 +5,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/**
+ * Represents a payment transaction entity in the database.
+ * This class maps to the "transactions" table and stores all relevant
+ * details about a payment, such as the amount, user, and status.
+ */
 @Entity
 @Table(name = "transactions")
 public class TransactionEntity {
@@ -18,14 +23,16 @@ public class TransactionEntity {
     private String status;
     private String orderId;
 
-    public TransactionEntity() {
-    }
-
+    /**
+     * Gets the internal database ID.
+     *
+     * @return The internal primary key.
+     */
     public Long getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(final Long id) {
         this.id = id;
     }
 
@@ -33,7 +40,7 @@ public class TransactionEntity {
         return transactionId;
     }
 
-    public void setTransactionId(String transactionId) {
+    public void setTransactionId(final String transactionId) {
         this.transactionId = transactionId;
     }
 
@@ -41,7 +48,7 @@ public class TransactionEntity {
         return userId;
     }
 
-    public void setUserId(String userId) {
+    public void setUserId(final String userId) {
         this.userId = userId;
     }
 
@@ -49,7 +56,7 @@ public class TransactionEntity {
         return amount;
     }
 
-    public void setAmount(Double amount) {
+    public void setAmount(final Double amount) {
         this.amount = amount;
     }
 
@@ -57,7 +64,7 @@ public class TransactionEntity {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(final String status) {
         this.status = status;
     }
 
@@ -65,7 +72,7 @@ public class TransactionEntity {
         return orderId;
     }
 
-    public void setOrderId(String orderId) {
+    public void setOrderId(final String orderId) {
         this.orderId = orderId;
     }
 }

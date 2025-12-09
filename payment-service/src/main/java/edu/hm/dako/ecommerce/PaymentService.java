@@ -38,7 +38,7 @@ public class PaymentService implements PaymentServiceApi {
      * @param title  A short, human-readable summary of the problem type.
      * @param detail A human-readable explanation specific to this occurrence of the problem.
      */
-    private void throwProblem(Response.Status status, String title, String detail) {
+    private void throwProblem(final Response.Status status, final String title, final String detail) {
         Problem problem = new Problem();
         problem.setStatus(status.getStatusCode());
         problem.setTitle(title);
@@ -81,7 +81,7 @@ public class PaymentService implements PaymentServiceApi {
      * This will be implemented in Phase 3.
      */
     @Override
-    public void cancelTransaction(UUID transactionId, String authorizationHeaderValue) {
+    public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
         // Logic for Phase 3:
         // 1. Find transaction
@@ -93,12 +93,12 @@ public class PaymentService implements PaymentServiceApi {
     /**
      * Creates a new payment transaction.
      *
-     * @param transaction The transaction details sent by the client (contains revenue).
+     * @param transaction              The transaction details sent by the client (contains revenue).
      * @param authorizationHeaderValue The JWT Bearer token.
      * @return The created Transaction object including the generated ID and status.
      */
     @Override
-    public Transaction createTransaction(Transaction transaction, String authorizationHeaderValue) {
+    public Transaction createTransaction(final Transaction transaction, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
 
         String customerId = getCurrentUserId();
@@ -111,7 +111,7 @@ public class PaymentService implements PaymentServiceApi {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Amount must be positive.");
         }
 
-        UserCredit credit = dbService.getUserCredit(customerId);
+        UserCreditEntity credit = dbService.getUserCredit(customerId);
         if (credit == null) {
             throwProblem(Response.Status.FORBIDDEN, "User Not Found", "No credit account found for this user.");
             return null;
@@ -147,7 +147,7 @@ public class PaymentService implements PaymentServiceApi {
      * This will be implemented in Phase 3.
      */
     @Override
-    public Balance getBalance(String authorizationHeaderValue) {
+    public Balance getBalance(final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
         // Logic for Phase 3: Admin Role Check & Balance Calculation
         throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
@@ -158,11 +158,11 @@ public class PaymentService implements PaymentServiceApi {
      * Handles the Keycloak Webhook for user registration.
      * Initializes the user's credit balance internally since Keycloak does not send credit information.
      *
-     * @param userRegistration The payload sent by Keycloak (containing userId, email, etc.).
+     * @param userRegistration         The payload sent by Keycloak (containing userId, email, etc.).
      * @param authorizationHeaderValue The authorization header (optional validation).
      */
     @Override
-    public void keycloakWebhook(UserRegistration userRegistration, String authorizationHeaderValue) {
+    public void keycloakWebhook(final UserRegistration userRegistration, String authorizationHeaderValue) {
         if (userRegistration.getAuthDetails() == null) {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing userId in webhook.");
         }
@@ -177,7 +177,6 @@ public class PaymentService implements PaymentServiceApi {
         } else {
             LOGGER.info("User already exists, skipping initialization.");
         }
-
     }
 
     /**
@@ -185,7 +184,7 @@ public class PaymentService implements PaymentServiceApi {
      * This will be implemented in Phase 3.
      */
     @Override
-    public Transaction updateTransaction(UUID transactionId, Transaction transaction, String authorizationHeaderValue) {
+    public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
         // Logic for Phase 3:
         // 1. Find transaction by ID
@@ -194,5 +193,4 @@ public class PaymentService implements PaymentServiceApi {
         // 4. Return updated DTO
         return null;
     }
-
 }
