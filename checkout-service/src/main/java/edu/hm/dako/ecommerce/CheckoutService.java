@@ -58,7 +58,11 @@ public class CheckoutService implements CheckoutServiceApi {
 
         UUID userId = getUserId();
 
-        BasketEntity basketEntity = basketMapper.toBasketEntity(basket, userId);
+        Reservation dummyReservation = mockReserveProducts();
+
+        Transaction dummyTransaction = mockCreateTransaction();
+
+        BasketEntity basketEntity = basketMapper.toBasketEntity(basket, userId, dummyReservation, dummyTransaction);
 
         dbService.createBasket(basketEntity);
 
@@ -179,9 +183,7 @@ public class CheckoutService implements CheckoutServiceApi {
     private Transaction mockCreateTransaction() {
         LOGGER.info("PHASE 3: PaymentService.createTransaction() would be called here.");
 
-        Transaction transaction = new Transaction();
-
-        return transaction;
+        return new Transaction(UUID.randomUUID(), UUID.randomUUID(), "DUMMY");
     }
 
     /**
