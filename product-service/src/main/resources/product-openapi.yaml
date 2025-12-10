@@ -292,7 +292,7 @@ components:
         product_type:
           type: string
           description: Type of the product (e.g. DOG_FOOD, CAT_FOOD).
-          enum:
+          x-extinsible-enum:
             - DOG_FOOD
             - CAT_FOOD
             - BIRD_FOOD
@@ -325,7 +325,7 @@ components:
         status:
           type: string
           description: The status of the reservation.
-          enum:
+          x-extensible-enum:
             - CONFIRMED
             - PENDING
             - CANCELLED
