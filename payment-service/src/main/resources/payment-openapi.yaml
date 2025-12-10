@@ -5,7 +5,7 @@ info:
   contact:
     name: Medine Arli Team 14
     email: m.arli6@hm.edu
-    url: http://localhost:8084
+    url: http://localhost:8081
   x-audience: external-public
   version: "1.0"
 paths:
@@ -25,23 +25,10 @@ paths:
             schema:
               $ref: '#/components/schemas/UserRegistration'
       responses:
-        201:
-          description: Webhook processed – user credits stored
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
+        204:
+          description: Webhook processed – user credits successfully stored.
         400:
           description: Invalid webhook payload
-          content:
-            application/problem+json:
-              schema:
-                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-        401:
-          description: Unauthorized request
           content:
             application/problem+json:
               schema:
@@ -63,16 +50,20 @@ paths:
       tags:
         - Payment Service
       description: Creates a new payment transaction for the given user and order
-      operationId: createPayment
+      operationId: createTransaction
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Payment'
+              $ref: '#/components/schemas/Transaction'
       responses:
         201:
           description: Payment successfully created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
         400:
           description: Invalid payment request format
           content:
@@ -81,6 +72,12 @@ paths:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
           description: Missing or invalid authentication token
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Payment rejected due to insufficient funds or security policy.
           content:
             application/problem+json:
               schema:
@@ -103,15 +100,15 @@ paths:
             "application/problem+json":
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-  /transactions/{payment_id}:
+  /transactions/{transaction_id}:
     patch:
       tags:
         - Payment Service
-      summary: Retrieve or partially update a payment
-      description: Retrieves the current payment information and allows partial updates for the specified order ID
-      operationId: updatePayment
+      summary: Update a transaction
+      description: Updates details of an existing transaction.
+      operationId: updateTransaction
       parameters:
-        - name: payment_id
+        - name: transaction_id
           in: path
           required: true
           schema:
@@ -121,29 +118,28 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                order_id:
-                  type: string
-                  format: uuid
-              required:
-                - order_id
-
+              $ref: '#/components/schemas/Transaction'
       responses:
         200:
-          description: Payment found or successfully updated
+          description: Transaction updated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Payment'
+                $ref: '#/components/schemas/Transaction'
         401:
           description: Missing or invalid authentication token
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Forbidden (Not authorized to update this resource)
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         404:
-          description: No Payment found for the given order ID
+          description: No Payment found for the given transaction ID
           content:
             application/problem+json:
               schema:
@@ -163,10 +159,13 @@ paths:
     delete:
       tags:
         - Payment Service
-      description: Cancels the payment associated with the specified order ID
-      operationId: cancelPayment
+      description: >
+        Initiates a refund/cancellation process for the specified transaction ID.
+        This operation creates a new Transaction with a negative amount (credit)
+        and the status REFUNDED to record the successful refund to the user's balance.
+      operationId: cancelTransaction
       parameters:
-        - name: payment_id
+        - name: transaction_id
           in: path
           required: true
           schema:
@@ -183,6 +182,12 @@ paths:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         401:
           description: Unauthorized request
+          content:
+            application/problem+json:
+              schema:
+                $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
+        403:
+          description: Forbidden (User is not authorized to cancel this transaction)
           content:
             application/problem+json:
               schema:
@@ -251,34 +256,56 @@ components:
       scheme: bearer
   schemas:
     UserRegistration:
+      description: Object that the payment service gets from KeyCloak.
       type: object
       properties:
-        user_id:
-          type: string
-          format: uuid
-        email:
-          type: string
-        initial_credits:
-          type: integer
-          format: int32
-    Payment:
+        authDetails:
+          type: object
+          properties:
+            userId:
+              type: string
+              format: uuid
+          required:
+            - user_id
+        details:
+          type: object
+          properties:
+            first_name:
+              type: string
+            last_name:
+              type: string
+            email:
+              type: string
+              format: email
+            username:
+              type: string
+      required:
+        - authDetails
+    Transaction:
       type: object
       required:
         - amount
       properties:
-        payment_id:
+        transaction_id:
           type: string
           format: uuid
           readOnly: true
         user_id:
           type: string
           format: uuid
+          readOnly: true
         amount:
           type: number
           format: double
+          description: The amount charged. A negative value represents a credit/refund applied to the user's balance.
         status:
           type: string
+          readOnly: true
           x-extensible-enum: [PAID, FAILED, REFUNDED]
+        order_id:
+          type: string
+          format: uuid
+          nullable: true
     Balance:
         type: object
         properties:
@@ -289,18 +316,6 @@ components:
             type: array
             items:
               $ref: '#/components/schemas/Transaction'
-    Transaction:
-        type: object
-        properties:
-          order_id:
-            type: string
-            format: uuid
-          customer_id:
-            type: string
-            format: uuid
-          revenue:
-            type: number
-            format: double
 
 security:
   - BearerAuth: [ ]

@@ -17,22 +17,27 @@ before you start the payment service.
 
 # Persisting data
 
-As the payment service should manage payments for logged-in users, it makes sense to persist them in a database. This service therefore contains an in-memory database called "H2" (http://h2database.com/html/main.html) which can be used for this purpose and is started automatically when the service starts, examples on how to store, delete and query data from this database can be found in the following code locations:
+As the payment service should manage payments for logged-in users, it makes sense to persist them in a database. This
+service therefore contains an in-memory database called "H2" (http://h2database.com/html/main.html) which can be used
+for this purpose and is started automatically when the service starts, examples on how to store, delete and query data
+from this database can be found in the following code locations:
 
     edu.hm.dako.ecommerce.DBService (service that interacts with the database)
-    edu.hm.dako.ecommerce.TestEntity (data that is being stored in the database)
+    edu.hm.dako.ecommerce.BasketEntity (data that is being stored in the database)
     edu.hm.dako.ecommerce.PaymentService.handlePersistenceIfRequired (example on how to use the TestEntity and DBService)
-
 
 # Registering Webhook for Keycloak Registrations
 
 Each newly registered webshop user should get some credits in order to be able to spend them at the shop.
 
-In order to be notified about new user registrations, please use the two requests below to register the payment service at the Keycloak server.
+In order to be notified about new user registrations, please use the two requests below to register the payment service
+at the Keycloak server.
 
-The payment service tries to do this automatically during startup (edu.hm.dako.ecommerce.keycloak.KeycloakWebhookRegistration.registerPaymentService), but in case it fails, you can use the following commands to register the webhook manually.
+The payment service tries to do this automatically during startup (
+edu.hm.dako.ecommerce.keycloak.KeycloakWebhookRegistration.registerPaymentService), but in case it fails, you can use
+the following commands to register the webhook manually.
 
-Get Admin token: 
+Get Admin token:
 
     curl --request POST \
         --url http://localhost:18180/realms/master/protocol/openid-connect/token \
@@ -58,13 +63,14 @@ Register Payment Webhook Endpoint:
         ]
         }'
 
-
 > **Important for Windows Users with podman on WSL:**
-> In case the webhook is not triggered from Keycloak to the payment service, please have a look at the ./container/compose.yaml and add the following configuration to the keycloak service:
+> In case the webhook is not triggered from Keycloak to the payment service, please have a look at the
+> ./container/compose.yaml and add the following configuration to the keycloak service:
 >
 > > extra_hosts:
 > >
 > >     - "host.docker.internal:${HOST_IP}" 
 >
-> In order for this config to work, you now need to set the HOST_IP environment variable to the IP address of your Windows host, this is done automatically, if you run the following powershell (ps) script to start the containers:
+> In order for this config to work, you now need to set the HOST_IP environment variable to the IP address of your
+> Windows host, this is done automatically, if you run the following powershell (ps) script to start the containers:
 > > ./container/run-containers.ps1
