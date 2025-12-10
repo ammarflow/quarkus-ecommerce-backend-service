@@ -14,9 +14,6 @@ import java.util.stream.Collectors;
 
 /**
  * A utility class responsible for mapping data structures related to an order.
- *
- * <p>It converts between transient API models (Basket, Order DTO) and
- * persistent entities (OrderEntity).
  */
 @ApplicationScoped
 public class OrderMapper {
@@ -32,10 +29,15 @@ public class OrderMapper {
         OrderEntity newOrder = new OrderEntity();
 
         newOrder.setOrderId(localOrderId);
-        newOrder.setOrderTotalPrice(basket.getTotalPrice());
         newOrder.setUserId(basket.getUserId());
+        newOrder.setBasketId(basket.getBasketId()); // NEU: Mapping der BasketId
+        newOrder.setOrderTotalPrice(basket.getTotalPrice());
         newOrder.setPaymentId(basket.getPaymentId());
-        newOrder.setReservationIds(List.of(basket.getReservationId()));
+
+        if (basket.getReservationId() != null) {
+            newOrder.setReservationIds(List.of(basket.getReservationId()));
+        }
+
         newOrder.setItems(mapItems(basket.getBasketItems()));
 
         return newOrder;
@@ -79,9 +81,15 @@ public class OrderMapper {
 
     private List<OrderItemEntity> mapItems(final List<BasketItem> basketItems) {
         List<OrderItemEntity> items = new ArrayList<>();
+        if (basketItems == null) {
+            return items;
+        }
 
         for (BasketItem basketItem : basketItems) {
             Product p = basketItem.getProduct();
+            if (p == null) {
+                continue;
+            }
 
             OrderItemEntity item = new OrderItemEntity();
             item.setProductId(p.getProductId());

@@ -10,7 +10,7 @@ import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
-// import java.io.IOException;
+
 import java.util.*;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -20,10 +20,7 @@ import java.util.stream.Collectors;
 
 /**
  * Service implementation for managing orders.
- *
- * <p>This service handles the lifecycle of orders including creation, retrieval,
- * and cancellation. It coordinates with Product and Payment services as defined
- * in the system architecture.
+ * Handles creation with idempotency checks and distributed transaction compensation.
  */
 @ApplicationScoped
 @Transactional
@@ -51,20 +48,14 @@ public class OrderService implements OrderServiceApi {
     // @Inject
     // private PaymentServiceApi paymentServiceApi;
 
-    /**
-     * Extracts the User UUID directly from the JWT Subject.
-     *
-     * @return The UUID of the currently logged-in user or a random UUID if parsing fails.
-     */
     private UUID getCurrentUserId() {
         if (jwt == null || jwt.getSubject() == null) {
             return UUID.randomUUID();
         }
-        String subject = jwt.getSubject();
         try {
-            return UUID.fromString(subject);
+            return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException e) {
-            LOGGER.warning("JWT Subject could not be parsed to UUID: " + subject);
+            LOGGER.warning("JWT Subject could not be parsed to UUID: " + jwt.getSubject());
             return UUID.randomUUID();
         }
     }
@@ -124,10 +115,8 @@ public class OrderService implements OrderServiceApi {
                     "Permission denied.", "Forbidden");
         }
 
-        // Sequence Diagram 7: Release external resources
         try {
             // productServiceApi.cancelReservations(entity.getReservationIds(), authorizationHeaderValue);
-
             // paymentServiceApi.cancelPayment(entity.getPaymentId(), authorizationHeaderValue);
 
             dbService.deleteOrder(entity);
@@ -142,32 +131,37 @@ public class OrderService implements OrderServiceApi {
     /**
      * Processes a new order from a shopping basket (Called by Kafka Consumer).
      *
-     * <p>Converts the basket items into a persistent order entity, confirms reservations
-     * with the Product Service, updates the Payment Service, and saves the order.
-     *
      * @param basket The shopping basket containing items to order.
      */
     public void handleNewOrder(final Basket basket) {
+        if (dbService.existsByBasketId(basket.getBasketId())) {
+            LOGGER.warning("Order for Basket ID " + basket.getBasketId() + " already exists. Skipping duplicate message.");
+            return;
+        }
+
         UUID localOrderId = UUID.randomUUID();
 
         try {
             OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
 
-            // String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
-
-            // productServiceApi.confirmReservations(basket.getReservationId(), token);
-
-            // paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
+//             String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
+//             productServiceApi.confirmReservations(basket.getReservationId(), token);
+//             paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
 
             dbService.createOrder(newOrder);
             LOGGER.info("Order created successfully: " + localOrderId);
 
         } catch (PersistenceException e) {
-            LOGGER.severe("Database failed to create order: " + e.getMessage());
+            LOGGER.severe("Database failed to create order. Initiating Rollback logic...");
+
+            // try {
+            //    productServiceApi.cancelReservations(basket.getReservationId(), token);
+            //    paymentServiceApi.cancelPayment(basket.getPaymentId(), token);
+            // } catch (Exception rollbackEx) {
+            //    LOGGER.severe("CRITICAL: Rollback failed! Manual intervention required.");
+            // }
+
             throw e;
         }
-//       catch (IOException e) {
-//            throw new RuntimeException(e);
-//        }
     }
 }

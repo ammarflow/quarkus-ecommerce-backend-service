@@ -29,13 +29,26 @@ public class DBService {
      */
     public void createOrder(final OrderEntity order) {
         if (order.getItems() != null) {
-            // Set back-reference for items
             for (OrderItemEntity item : order.getItems()) {
                 item.setOrder(order);
             }
         }
         em.persist(order);
         LOGGER.info("Created order with ID: " + order.getOrderId());
+    }
+
+    /**
+     * Checks if an order specifically for this basket ID already exists.
+     * Essential for Idempotency.
+     *
+     * @param basketId The UUID of the basket.
+     * @return true if an order exists, false otherwise.
+     */
+    public boolean existsByBasketId(final UUID basketId) {
+        TypedQuery<Long> query = em.createQuery(
+                "SELECT COUNT(o) FROM OrderEntity o WHERE o.basketId = :basketId", Long.class);
+        query.setParameter("basketId", basketId);
+        return query.getSingleResult() > 0;
     }
 
     /**
@@ -77,6 +90,5 @@ public class DBService {
         }
         em.remove(managedOrder);
         LOGGER.info("Deleted order: " + managedOrder.getOrderId());
-
     }
 }

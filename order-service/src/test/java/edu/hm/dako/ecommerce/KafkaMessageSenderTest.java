@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import java.util.UUID;
+
 /**
  * This class tests sending messages to the Kafka message broker,
  * therefore it will only succeed when the message broker is running.
@@ -28,6 +30,7 @@ public class KafkaMessageSenderTest {
         // Simulate sending a message from Checkout Service to Order Service
         String someData = "TestData";
         BasketEvent event = new BasketEvent();
+        event.setBasketId(UUID.fromString("61f0c404-5cb3-11e7-907b-a6006ad3dba0"));
         event.setEventType("BASKET_CREATED");
         kafkaService.publishEvent(someData);
         kafkaService.publishEvent(event);

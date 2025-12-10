@@ -1,6 +1,7 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.ApiException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import io.smallrye.reactive.messaging.annotations.Blocking;
@@ -9,19 +10,12 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
  * Consumes messages from the Kafka messaging system to process new orders asynchronously.
- *
- * <p>This consumer listens to the "orders" topic. Upon receiving a message containing a basket ID,
- * it retrieves the full basket data from the Checkout Service and triggers the local creation
- * of the order entity.
  */
 @ApplicationScoped
 public class KafkaMessageConsumer {
@@ -33,6 +27,9 @@ public class KafkaMessageConsumer {
 
     @Inject
     private KeycloakOidcClient keycloakOidcClient;
+
+    @Inject
+    private ObjectMapper objectMapper;
 
     private final CheckoutServiceApi checkoutServiceApi;
 
@@ -67,22 +64,69 @@ public class KafkaMessageConsumer {
         }
 
         try {
-            String serviceToken = keycloakOidcClient.createToken("admin", "admin");
-            Map<String, String> headers = new HashMap<>();
+            LOGGER.info("Verwende MOCK Basket Daten für Basket-ID: " + basketId);
+
+            Basket basket = mockGetBasket(basketId);
+
+            /*
+            String serviceToken = keycloakOidcClient.createToken("order-service", "orderservice");
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Authorization", "Bearer " + serviceToken);
-
             Basket basket = checkoutServiceApi.getBasket(basketId, headers);
-            // mockGetBasket();
-            orderService.handleNewOrder(basket);
+            */
 
-        } catch (IOException | ApiException e) {
+            if (basket != null) {
+                orderService.handleNewOrder(basket);
+            }
+
+        } catch (IllegalArgumentException e) {
             LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
         }
     }
 
-//    private void mockGetBasket() {
-//        Basket basket = new Basket();
-//        basket.setBasketItems();
-//        return basket;
-//    }
+    /**
+     * Erstellt ein vollständiges Mock-Basket-Objekt per JSON.
+     * Dies umgeht das Problem fehlender Setter bei readOnly-Feldern in der generierten Klasse.
+     *
+     * @param basketId The UUID of the basket to mock.
+     * @return A populated Basket object or null if parsing fails.
+     */
+    private Basket mockGetBasket(final UUID basketId) {
+        try {
+            String jsonMock = """
+                    {
+                      "basket_id": "%s",
+                      "user_id": "%s",
+                      "total_price": 119.98,
+                      "payment_id": "%s",
+                      "reservation_id": "%s",
+                      "basket_items": [
+                        {
+                          "amount": 2,
+                          "product": {
+                            "product_id": "%s",
+                            "name": "Test DogFood",
+                            "price": 59.99,
+                            "product_type": "FOOD",
+                            "short_desc": "Lecker Futter",
+                            "description": "Sehr leckeres Hundefutter für Hunde."
+                          }
+                        }
+                      ]
+                    }
+                    """.formatted(
+                    basketId.toString(),
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    UUID.randomUUID()
+            );
+
+            return objectMapper.readValue(jsonMock, Basket.class);
+
+        } catch (JsonProcessingException e) {
+            LOGGER.severe("Fehler beim Erstellen des Mock-Baskets: " + e.getMessage());
+            return null;
+        }
+    }
 }
