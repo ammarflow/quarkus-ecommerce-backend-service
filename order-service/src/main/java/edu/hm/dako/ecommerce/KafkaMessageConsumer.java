@@ -79,8 +79,7 @@ public class KafkaMessageConsumer {
                 orderService.handleNewOrder(basket);
             }
 
-        } catch (RuntimeException e) {
-            // Wir fangen RuntimeException statt 'Exception', um Checkstyle 'IllegalCatch' zu genügen.
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
         }
     }
@@ -88,49 +87,43 @@ public class KafkaMessageConsumer {
     /**
      * Erstellt ein vollständiges Mock-Basket-Objekt per JSON.
      * Dies umgeht das Problem fehlender Setter bei readOnly-Feldern in der generierten Klasse.
-     * <p>
      * Die Backslashes am Ende der Zeilen im Text Block verhindern echte Zeilenumbrüche,
      * um den 'VA_FORMAT_STRING_USES_NEWLINE' Fehler zu beheben.
      *
      * @param basketId The UUID of the basket to mock.
      * @return A populated Basket object or null if parsing fails.
+     * @throws JsonProcessingException If the mock JSON string is malformed.
      */
-    private Basket mockGetBasket(final UUID basketId) {
-        try {
-            String jsonMock = """
+    private Basket mockGetBasket(final UUID basketId) throws JsonProcessingException {
+        String jsonMock = """
+                { \
+                  "basket_id": "%s", \
+                  "user_id": "%s", \
+                  "total_price": 119.98, \
+                  "payment_id": "%s", \
+                  "reservation_id": "%s", \
+                  "basket_items": [ \
                     { \
-                      "basket_id": "%s", \
-                      "user_id": "%s", \
-                      "total_price": 119.98, \
-                      "payment_id": "%s", \
-                      "reservation_id": "%s", \
-                      "basket_items": [ \
-                        { \
-                          "amount": 2, \
-                          "product": { \
-                            "product_id": "%s", \
-                            "name": "Test DogFood", \
-                            "price": 59.99, \
-                            "product_type": "FOOD", \
-                            "short_desc": "Lecker Futter", \
-                            "description": "Sehr leckeres Hundefutter für Hunde." \
-                          } \
-                        } \
-                      ] \
+                      "amount": 2, \
+                      "product": { \
+                        "product_id": "%s", \
+                        "name": "Test DogFood", \
+                        "price": 59.99, \
+                        "product_type": "FOOD", \
+                        "short_desc": "Lecker Futter", \
+                        "description": "Sehr leckeres Hundefutter für Hunde." \
+                      } \
                     } \
-                    """.formatted(
-                    basketId.toString(),
-                    UUID.randomUUID(),
-                    UUID.randomUUID(),
-                    UUID.randomUUID(),
-                    UUID.randomUUID()
-            );
+                  ] \
+                } \
+                """.formatted(
+                basketId.toString(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID()
+        );
 
-            return objectMapper.readValue(jsonMock, Basket.class);
-
-        } catch (JsonProcessingException e) {
-            LOGGER.severe("Fehler beim Erstellen des Mock-Baskets: " + e.getMessage());
-            return null;
-        }
+        return objectMapper.readValue(jsonMock, Basket.class);
     }
 }
