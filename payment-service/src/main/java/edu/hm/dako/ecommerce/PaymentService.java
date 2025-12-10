@@ -167,7 +167,7 @@ public class PaymentService implements PaymentServiceApi {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing userId in webhook.");
         }
 
-        String userId = userRegistration.getAuthDetails();
+        String userId = userRegistration.getAuthDetails().toString();
         LOGGER.info("Webhook received for User: " + userId);
 
         if (dbService.getUserCredit(userId) == null) {
