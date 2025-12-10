@@ -30,6 +30,13 @@ public class PaymentService implements PaymentServiceApi {
     @Inject
     private SecurityIdentity identity;
 
+    @Inject
+    private SecurityValidator securityValidator;
+
+    private static final String ROLE_ADMIN = "webshopadmin";
+    private static final String ROLE_ORDER_SERVICE = "order-service";
+    private static final String ROLE_CUSTOMER = "user";
+
     /**
      * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
      * This follows the best practices requested for error handling.
@@ -148,8 +155,14 @@ public class PaymentService implements PaymentServiceApi {
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
+        securityValidator.validateToken(authorizationHeaderValue);
         // Logic for Phase 3: Admin Role Check & Balance Calculation
+        if (!securityValidator.hasRole(authorizationHeaderValue, ROLE_ADMIN) &&
+                !securityValidator.hasRole(authorizationHeaderValue, ROLE_CUSTOMER)) {
+        }
+
+        String userId = securityValidator.getUserIdFromToken(authorizationHeaderValue);
+        return dbService.getBalanceForUser(userId);
         throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
         return null;
     }
