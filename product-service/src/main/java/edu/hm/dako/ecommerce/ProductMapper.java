@@ -4,7 +4,6 @@ import edu.hm.dako.model.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
@@ -13,8 +12,6 @@ import java.util.stream.Collectors;
  */
 @ApplicationScoped
 public class ProductMapper {
-
-    private static final Logger LOGGER = Logger.getLogger(ProductMapper.class.getName());
 
     @Inject
     private DBService dbService;
@@ -36,11 +33,7 @@ public class ProductMapper {
         product.setDescription(productEntity.getDescription());
 
         if (productEntity.getProductType() != null) {
-            try {
-                product.setProductType(Product.ProductTypeEnum.valueOf(productEntity.getProductType()));
-            } catch (IllegalArgumentException e) {
-                LOGGER.warning("Unknown ProductType in DB: " + productEntity.getProductType());
-            }
+            product.setProductType(productEntity.getProductType());
         }
         return product;
     }
@@ -56,11 +49,7 @@ public class ProductMapper {
         reservation.setReservationId(reservationEntity.getId());
 
         if (reservationEntity.getStatus() != null) {
-            try {
-                reservation.setStatus(Reservation.StatusEnum.valueOf(reservationEntity.getStatus().name()));
-            } catch (IllegalArgumentException e) {
-                LOGGER.warning("Status mapping mismatch for reservation " + reservationEntity.getId());
-            }
+            reservation.setStatus(reservationEntity.getStatus().name());
         }
 
         List<ReservationItem> reservationItems = reservationEntity.getItems().stream()
@@ -71,6 +60,13 @@ public class ProductMapper {
         return reservation;
     }
 
+    /**
+     * Helper method to map a single line item entity to its DTO representation.
+     * Fetches current product details to enrich the response.
+     *
+     * @param itemEntity The entity representing a reserved item.
+     * @return The DTO with enriched product information.
+     */
     private ReservationItem mapToReservationItem(final ReservationItemEntity itemEntity) {
         ReservationItem reservationItem = new ReservationItem();
 
@@ -86,11 +82,7 @@ public class ProductMapper {
             reservationItem.setDescription(product.getDescription());
 
             if (product.getProductType() != null) {
-                try {
-                    reservationItem.setProductType(product.getProductType());
-                } catch (IllegalArgumentException e) {
-                    LOGGER.warning("Ignored invalid product type for product " + product.getId());
-                }
+                reservationItem.setProductType(product.getProductType());
             }
         } else {
             reservationItem.setName("Deleted Product");

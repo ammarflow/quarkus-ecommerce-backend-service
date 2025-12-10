@@ -101,17 +101,10 @@ public class DBService {
     }
 
     /**
-     * Fetches all Reservation entities from the database.
-     * Required for the background scheduler to find and prune expired reservations.
+     * Fetches all pending Reservation entities from the database.
      *
-     * @return a List containing all reservations
+     * @return a List containing all pending reservations
      */
-    public List<ReservationEntity> getAllReservations() {
-        TypedQuery<ReservationEntity> query = em.createQuery("SELECT r FROM ReservationEntity r", ReservationEntity.class);
-
-        return query.getResultList();
-    }
-
     public List<ReservationEntity> getPendingReservations() {
         return em.createQuery("SELECT r FROM ReservationEntity r WHERE r.status = 'PENDING'", ReservationEntity.class).getResultList();
     }

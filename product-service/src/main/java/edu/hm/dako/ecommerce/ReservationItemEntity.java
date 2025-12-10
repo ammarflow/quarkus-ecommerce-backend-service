@@ -28,7 +28,7 @@ public class ReservationItemEntity {
      * @param productId The target product's unique ID.
      * @param quantity  The volume of items to reserve.
      */
-    public ReservationItemEntity(UUID productId, Integer quantity) {
+    public ReservationItemEntity(final UUID productId, final Integer quantity) {
         this.productId = productId;
         this.quantity = quantity;
     }
