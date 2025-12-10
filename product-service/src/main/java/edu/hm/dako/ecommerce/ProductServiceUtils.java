@@ -49,7 +49,7 @@ public class ProductServiceUtils {
         } catch (IllegalArgumentException e) {
             LOGGER.log(Level.FINE, "Invalid UUID format provided", e);
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Product ID is not a valid UUID");
-            return null; // Unreachable, but required by compiler
+            return null;
         }
     }
 }

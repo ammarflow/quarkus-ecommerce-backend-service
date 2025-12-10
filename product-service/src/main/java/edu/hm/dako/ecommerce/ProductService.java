@@ -136,8 +136,6 @@ public class ProductService implements ProductServiceApi {
     @Scheduled(every = "60s")
     @SuppressWarnings("checkstyle:IllegalCatch")
     public void pruneExpiredReservations() {
-        // Beim Scheduler behalten wir den try-catch Block,
-        // da Hintergrund-Threads nicht vom GlobalExceptionMapper gefangen werden.
         try {
             LocalDateTime expirationLimit = LocalDateTime.now().minusMinutes(15);
             List<ReservationEntity> pendingReservations = dbService.getPendingReservations();

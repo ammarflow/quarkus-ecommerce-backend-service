@@ -24,7 +24,7 @@ public class PersistenceExceptionMapper implements ExceptionMapper<PersistenceEx
      * @return A Response object containing the error details in JSON format.
      */
     @Override
-    public Response toResponse(PersistenceException exception) {
+    public Response toResponse(final PersistenceException exception) {
         LOGGER.log(Level.SEVERE, "Database interaction failed", exception);
 
         Problem problem = new Problem();

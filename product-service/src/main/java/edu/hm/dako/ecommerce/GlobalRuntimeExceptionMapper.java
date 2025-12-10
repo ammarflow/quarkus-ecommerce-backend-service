@@ -24,8 +24,7 @@ public class GlobalRuntimeExceptionMapper implements ExceptionMapper<RuntimeExce
      * @return A Response object appropriate for the error type.
      */
     @Override
-    public Response toResponse(RuntimeException exception) {
-        // If we threw a specific API error (e.g. 404 Not Found using throwProblem), let it pass through.
+    public Response toResponse(final RuntimeException exception) {
         if (exception instanceof WebApplicationException) {
             return ((WebApplicationException) exception).getResponse();
         }
