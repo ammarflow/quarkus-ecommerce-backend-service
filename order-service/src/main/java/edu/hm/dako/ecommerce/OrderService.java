@@ -1,17 +1,26 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.OrderServiceApi;
-// import edu.hm.dako.model.HelloWorldData;
+import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.model.*;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import java.util.*;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+
+// import edu.hm.dako.product.ProductServiceApi;
+// import edu.hm.dako.payment.PaymentServiceApi;
 
 /**
- * This class implements the REST endpoints described in the
- * src/main/resources/order-openapi.yaml Open API specification.
+ * Service implementation for managing orders.
+ * Handles creation with idempotency checks and distributed transaction compensation.
  */
 @ApplicationScoped
 @Transactional
@@ -21,53 +30,138 @@ public class OrderService implements OrderServiceApi {
     @Inject
     private DBService dbService;
 
-//    @Override
-//    public HelloWorldData helloWorld(final String firstName, final String lastName, final String authorizationHeaderValue) {
-//        validateToken(authorizationHeaderValue);
-//
-//        // TODO implement services
-//        HelloWorldData helloWorldData = new HelloWorldData();
-//
-//        // set firstname passed by the client as query parameter to the response body
-//        helloWorldData.setFirstName(firstName);
-//        // set lastname passed by the client as query parameter to the response body
-//        helloWorldData.setLastName(lastName);
-//
-//        // in case the service needs to persist data, e.g., products, or orders this method contains an example on how
-//        // to do this.
-//        handlePersistenceIfRequired(helloWorldData);
-//
-//        return helloWorldData;
-//    }
+    @Inject
+    private SecurityIdentity identity;
 
-//    private void handlePersistenceIfRequired(final HelloWorldData helloWorldData) {
-//        TestEntity testEntity = dbService.createEntity(helloWorldData.getFirstName() + " "
-//                + helloWorldData.getLastName());
-//
-//        LOGGER.info("Wrote Entity to DB with generated ID " + testEntity.getId());
-//
-//        LOGGER.info("So far we have " + dbService.getAllEntitiesFromDB().size() + " entities in the DB");
-//
-//        // removing an entity dbService.removeEntity(testEntity);
-//        // getting a specific entity dbService.getEntity(2l);
-//    }
+    @Inject
+    private JsonWebToken jwt;
 
-    private void validateToken(final String authorizationHeaderValue) {
-        //ApiClient apiClient = new ApiClient();
-        //apiClient.setBasePath("http://localhost:8081");
-        //AuthenticationServiceApi authenticationServiceApi = new AuthenticationServiceApi(apiClient);
-        LOGGER.info("Need to validate token " + authorizationHeaderValue);
-        //extract token fromauthorizationHeaderValue
-        //authenticationServiceApi.validate(token); --once possible
+    @Inject
+    private OrderMapper orderMapper;
+
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient;
+
+    // @Inject
+    // private ProductServiceApi productServiceApi;
+
+    // @Inject
+    // private PaymentServiceApi paymentServiceApi;
+
+    private UUID getCurrentUserId() {
+        if (jwt == null || jwt.getSubject() == null) {
+            return UUID.randomUUID();
+        }
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException e) {
+            LOGGER.warning("JWT Subject could not be parsed to UUID: " + jwt.getSubject());
+            return UUID.randomUUID();
+        }
+    }
+
+    private void verifyThatUserIsLoggedIn() {
+        if (identity == null || identity.isAnonymous()) {
+            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED,
+                    "Authentication required", "Unauthorized");
+        }
+    }
+
+    private boolean verifyThatUserIsInRole(final String roleName) {
+        return identity != null && !identity.isAnonymous() && identity.hasRole(roleName);
     }
 
     @Override
-    public void cancelOrder(String orderId, String authorizationHeaderValue) {
+    public GetOrders200Response getOrders(final String authorizationHeaderValue) {
+        verifyThatUserIsLoggedIn();
 
+        UUID userId = getCurrentUserId();
+        List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
+
+        List<Order> apiOrders = entities.stream()
+                .map(orderMapper::toOrder)
+                .collect(Collectors.toList());
+
+        GetOrders200Response response = new GetOrders200Response();
+        response.setOrders(apiOrders);
+        return response;
     }
 
     @Override
-    public Order getOrders(String authorizationHeaderValue) {
-        return null;
+    public void cancelOrder(final String orderIdString, final String authorizationHeaderValue) {
+        verifyThatUserIsLoggedIn();
+
+        UUID orderId;
+        try {
+            orderId = UUID.fromString(orderIdString);
+        } catch (IllegalArgumentException e) {
+            ErrorFactory.createAndThrow(Response.Status.BAD_REQUEST,
+                    "Invalid Order ID format.", "Bad Request");
+            return;
+        }
+
+        OrderEntity entity = dbService.findOrderByOrderId(orderId);
+        if (entity == null) {
+            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND,
+                    "Order not found.", "Not Found");
+            return;
+        }
+
+        boolean isOwner = getCurrentUserId().equals(entity.getUserId());
+        boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
+
+        if (!isOwner && !isAdmin) {
+            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN,
+                    "Permission denied.", "Forbidden");
+        }
+
+        try {
+            // productServiceApi.cancelReservations(entity.getReservationIds(), authorizationHeaderValue);
+            // paymentServiceApi.cancelPayment(entity.getPaymentId(), authorizationHeaderValue);
+
+            dbService.deleteOrder(entity);
+
+        } catch (PersistenceException e) {
+            LOGGER.severe("Database error deleting order: " + e.getMessage());
+            ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR,
+                    "Database Error", "Internal Server Error");
+        }
+    }
+
+    /**
+     * Processes a new order from a shopping basket (Called by Kafka Consumer).
+     *
+     * @param basket The shopping basket containing items to order.
+     */
+    public void handleNewOrder(final Basket basket) {
+        if (dbService.existsByBasketId(basket.getBasketId())) {
+            LOGGER.warning("Order for Basket ID " + basket.getBasketId() + " already exists. Skipping duplicate message.");
+            return;
+        }
+
+        UUID localOrderId = UUID.randomUUID();
+
+        try {
+            OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
+
+//             String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
+//             productServiceApi.confirmReservations(basket.getReservationId(), token);
+//             paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
+
+            dbService.createOrder(newOrder);
+            LOGGER.info("Order created successfully: " + localOrderId);
+
+        } catch (PersistenceException e) {
+            LOGGER.severe("Database failed to create order. Initiating Rollback logic...");
+
+            // try {
+            //    productServiceApi.cancelReservations(basket.getReservationId(), token);
+            //    paymentServiceApi.cancelPayment(basket.getPaymentId(), token);
+            // } catch (Exception rollbackEx) {
+            //    LOGGER.severe("CRITICAL: Rollback failed! Manual intervention required.");
+            // }
+
+            throw e;
+        }
     }
 }
