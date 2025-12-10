@@ -52,7 +52,7 @@ public class DBService {
      * @return ProductEntity found for the given id, or null if not found
      */
     public ProductEntity findProduct(final UUID id) {
-        return em.find(ProductEntity.class, id.toString());
+        return em.find(ProductEntity.class, id);
     }
 
     /**
@@ -72,7 +72,7 @@ public class DBService {
 
         properties.put("javax.persistence.lock.timeout", 7000L);
 
-        return em.find(ProductEntity.class, id.toString(), LockModeType.PESSIMISTIC_WRITE, properties);
+        return em.find(ProductEntity.class, id, LockModeType.PESSIMISTIC_WRITE, properties);
     }
 
     /**
@@ -97,7 +97,7 @@ public class DBService {
             return null;
         }
 
-        return em.find(ReservationEntity.class, id.toString());
+        return em.find(ReservationEntity.class, id);
     }
 
     /**
