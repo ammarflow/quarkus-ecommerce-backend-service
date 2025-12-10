@@ -3,6 +3,9 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.model.*;
+import edu.hm.dako.payment.model.Transaction;
+import edu.hm.dako.product.model.Reservation;
+import edu.hm.dako.product.model.ReservationItem;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -50,15 +53,20 @@ public class CheckoutService implements CheckoutServiceApi {
     @Transactional
     public Basket initializeBasket(final Basket basket, final String authorizationHeaderValue) {
 
-        validateBasket(basket);
         validateToken(authorizationHeaderValue);
+        validateBasket(basket);
 
         UUID userId = getUserId();
-        BasketEntity entity = basketMapper.toBasketEntity(basket, userId);
 
-        dbService.createBasket(entity);
+        Reservation dummyReservation = mockReserveProducts();
 
-        Basket result = basketMapper.toBasket(entity);
+        Transaction dummyTransaction = mockCreateTransaction();
+
+        BasketEntity basketEntity = basketMapper.toBasketEntity(basket, userId, dummyReservation, dummyTransaction);
+
+        dbService.createBasket(basketEntity);
+
+        Basket result = basketMapper.toBasket(basketEntity);
         sendMessage(result);
 
         return result;
@@ -81,12 +89,12 @@ public class CheckoutService implements CheckoutServiceApi {
             throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Order Service not allowed to access baskets");
         }
 
-        BasketEntity entity = dbService.getBasket(basketId);
-        if (entity == null) {
+        BasketEntity basketEntity = dbService.getBasket(basketId);
+        if (basketEntity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Basket not found for ID: " + basketId);
         }
 
-        return basketMapper.toBasket(entity);
+        return basketMapper.toBasket(basketEntity);
     }
 
     /**
@@ -155,6 +163,27 @@ public class CheckoutService implements CheckoutServiceApi {
                 return;
             }
         }
+    }
+
+    private Reservation mockReserveProducts() {
+        LOGGER.info("PHASE 3: ProductService.reserveProducts() would be called right here.");
+
+        Reservation r = new Reservation(UUID.randomUUID());
+
+        ReservationItem reservationItem = new ReservationItem("Dummy Product", 0.0,
+                "Dummy Short", "Dummy Description", "DummyType");
+
+        reservationItem.setProductId(UUID.randomUUID());
+        reservationItem.setQuantity(1);
+
+        r.setItems(List.of(reservationItem));
+        return r;
+    }
+
+    private Transaction mockCreateTransaction() {
+        LOGGER.info("PHASE 3: PaymentService.createTransaction() would be called here.");
+
+        return new Transaction(UUID.randomUUID(), UUID.randomUUID(), "DUMMY");
     }
 
     /**

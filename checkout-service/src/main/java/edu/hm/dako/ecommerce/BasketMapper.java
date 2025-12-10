@@ -33,8 +33,27 @@ public class BasketMapper {
 
         basketEntity.setTotalPrice(calculateTotalPrice(basketItemEntities));
 
-        basketEntity.setPaymentId(UUID.randomUUID());      // Phase 3: paymentId vom Payment Service
-        basketEntity.setReservationId(UUID.randomUUID());  // Phase 3: reservationId vom Product Service
+        return basketEntity;
+    }
+
+    /**
+     * Overloaded method to also accept Reservation and Transaction
+     * for mocking Phase 2 behavior.
+     *
+     * @param basket      the incoming Basket
+     * @param userId      the authenticated user's UUID
+     * @param reservation mocked Reservation object
+     * @param transaction mocked Transaction object
+     * @return BasketEntity with IDs set
+     */
+    public BasketEntity toBasketEntity(final Basket basket, final UUID userId,
+                                       final edu.hm.dako.product.model.Reservation reservation,
+                                       final edu.hm.dako.payment.model.Transaction transaction) {
+
+        BasketEntity basketEntity = toBasketEntity(basket, userId);
+
+        basketEntity.setReservationId(reservation.getReservationId());
+        basketEntity.setPaymentId(transaction.getTransactionId());
 
         return basketEntity;
     }
@@ -59,13 +78,6 @@ public class BasketMapper {
         return basket;
     }
 
-    /**
-     * Converts a single BasketItem into a BasketItemEntity.
-     *
-     * @param basketItem         the BasketItem to convert (must not be null)
-     * @param basketEntityParent the parent BasketEntity this item belongs to
-     * @return the created BasketItemEntity
-     */
     private BasketItemEntity toBasketItemEntity(final BasketItem basketItem, final BasketEntity basketEntityParent) {
         Objects.requireNonNull(basketItem, "basketItem must not be null");
 
@@ -84,31 +96,17 @@ public class BasketMapper {
         return basketItemEntity;
     }
 
-    /**
-     * Converts a list of BasketItem into a list of BasketItemEntity.
-     *
-     * @param basketItems        list of BasketItem (must not be null)
-     * @param basketEntityParent the parent BasketEntity to which basket items belong
-     * @return list of BasketItemEntity
-     */
     private List<BasketItemEntity> toBasketItemEntityList(final List<BasketItem> basketItems,
                                                           final BasketEntity basketEntityParent) {
         Objects.requireNonNull(basketItems, "basketItems must not be null");
 
         final List<BasketItemEntity> basketItemEntityList = new ArrayList<>(basketItems.size());
-
         for (BasketItem basketItem : basketItems) {
             basketItemEntityList.add(toBasketItemEntity(basketItem, basketEntityParent));
         }
         return basketItemEntityList;
     }
 
-    /**
-     * Converts persistence BasketItemEntities into BasketItems.
-     *
-     * @param basketItemEntities stored BasketItemEntities
-     * @return list of BasketItem
-     */
     private List<BasketItem> toBasketItems(final List<BasketItemEntity> basketItemEntities) {
         if (basketItemEntities == null || basketItemEntities.isEmpty()) {
             return Collections.emptyList();
@@ -121,12 +119,6 @@ public class BasketMapper {
         return basketItems;
     }
 
-    /**
-     * Converts a single BasketItemEntity into a BasketItem.
-     *
-     * @param basketItemEntity stored BasketItemEntity
-     * @return converted BasketItem
-     */
     private BasketItem toBasketItem(final BasketItemEntity basketItemEntity) {
         final BasketItem basketItem = new BasketItem();
         basketItem.setAmount(basketItemEntity.getAmount());
@@ -143,12 +135,6 @@ public class BasketMapper {
         return basketItem;
     }
 
-    /**
-     * Calculates the total price of all items in a basket.
-     *
-     * @param basketItemEntities list of BasketItemEntity (must not be null)
-     * @return sum of amount * price for every item
-     */
     private double calculateTotalPrice(final List<BasketItemEntity> basketItemEntities) {
         Objects.requireNonNull(basketItemEntities, "basketItemEntities must not be null");
 
