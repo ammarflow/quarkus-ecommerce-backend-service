@@ -112,4 +112,8 @@ public class DBService {
         return query.getResultList();
     }
 
+    public List<ReservationEntity> getPendingReservations() {
+        return em.createQuery("SELECT r FROM ReservationEntity r WHERE r.status = 'PENDING'", ReservationEntity.class).getResultList();
+    }
+
 }

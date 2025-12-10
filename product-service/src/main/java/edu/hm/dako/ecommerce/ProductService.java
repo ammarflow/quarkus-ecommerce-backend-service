@@ -202,9 +202,9 @@ public class ProductService implements ProductServiceApi {
     public void pruneExpiredReservations() {
         try {
             LocalDateTime expirationLimit = LocalDateTime.now().minusMinutes(15);
-            List<ReservationEntity> allReservations = dbService.getAllReservations();
+            List<ReservationEntity> pendingReservations = dbService.getPendingReservations();
 
-            List<ReservationEntity> expiredList = allReservations.stream()
+            List<ReservationEntity> expiredList = pendingReservations.stream()
                     .filter(r -> r.getStatus() == ReservationEntity.ReservationStatus.PENDING)
                     .filter(r -> r.getCreationTimestamp().isBefore(expirationLimit))
                     .toList();
