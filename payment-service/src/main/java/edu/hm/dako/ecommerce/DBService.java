@@ -1,8 +1,10 @@
 package edu.hm.dako.ecommerce;
 
+import edu.hm.dako.model.Balance;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
 
 /**
  * This service can be used to interact with an in-memory relational database called H2.
@@ -58,5 +60,33 @@ public class DBService {
      */
     public void saveTransaction(final TransactionEntity transactionEntity) {
         em.persist(transactionEntity);
+    }
+
+    /**
+     * Helper method for Balance.
+     *
+     * @param userId The unique identifier of the user.
+     * @return The Balance object containing the total credits.
+     */
+    public Balance getBalanceForUser(final String userId) {
+        UserCreditEntity credit = getUserCredit(userId);
+
+        Balance balance = new Balance();
+        if (credit != null) {
+            balance.setTotal(credit.getBalance());
+        } else {
+            balance.setTotal(0.0);
+        }
+        return balance;
+    }
+
+    /**
+     * Method for webhook.
+     * @param userId The unique identifier of the user.
+     * @param initialCredits The initial credits to assign (can be null).
+     */
+    @Transactional
+    public void createUserAccount(final String userId, final Double initialCredits) {
+        createUserCredit(userId, initialCredits != null ? initialCredits : 0.0);
     }
 }
