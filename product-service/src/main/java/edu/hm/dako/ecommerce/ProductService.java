@@ -10,7 +10,6 @@ import jakarta.ws.rs.core.Response;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -132,29 +131,25 @@ public class ProductService implements ProductServiceApi {
     /**
      * Background job that cleans up expired reservations.
      * Runs every 60 seconds and removes PENDING reservations older than 15 minutes.
+     * Exceptions are not caught here but handled by the Quarkus Scheduler framework.
      */
     @Scheduled(every = "60s")
-    @SuppressWarnings("checkstyle:IllegalCatch")
     public void pruneExpiredReservations() {
-        try {
-            LocalDateTime expirationLimit = LocalDateTime.now().minusMinutes(15);
-            List<ReservationEntity> pendingReservations = dbService.getPendingReservations();
+        LocalDateTime expirationLimit = LocalDateTime.now().minusMinutes(15);
 
-            List<ReservationEntity> expiredList = pendingReservations.stream()
-                    .filter(r -> r.getStatus() == ReservationEntity.ReservationStatus.PENDING)
-                    .filter(r -> r.getCreationTimestamp().isBefore(expirationLimit))
-                    .toList();
+        List<ReservationEntity> pendingReservations = dbService.getPendingReservations();
 
-            if (!expiredList.isEmpty()) {
-                LOGGER.info("Scheduler: Found " + expiredList.size() + " expired reservations. Cleaning up...");
-                for (ReservationEntity expired : expiredList) {
-                    inventoryManager.restoreInventory(expired);
-                    dbService.remove(expired);
-                    LOGGER.info("Scheduler: Auto-cancelled reservation " + expired.getId());
-                }
+        for (ReservationEntity reservation : pendingReservations) {
+
+            if (reservation.getCreationTimestamp().isBefore(expirationLimit)) {
+
+                LOGGER.info("Scheduler: Found expired reservation " + reservation.getId());
+
+                inventoryManager.restoreInventory(reservation);
+                dbService.remove(reservation);
+
+                LOGGER.info("Scheduler: Auto-cancelled reservation " + reservation.getId());
             }
-        } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Scheduler: Error during reservation cleanup", e);
         }
     }
 

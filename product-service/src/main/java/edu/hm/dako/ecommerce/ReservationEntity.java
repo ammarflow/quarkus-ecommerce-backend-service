@@ -1,6 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,18 +21,12 @@ public class ReservationEntity {
     @Enumerated(EnumType.STRING)
     private ReservationStatus status;
 
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime creationTimestamp;
-
     @OneToMany(mappedBy = "reservation", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<ReservationItemEntity> items = new ArrayList<>();
 
-    /**
-     * Initializes the entity and immediately stamps the current system time to track the reservation's validity window.
-     */
-    public ReservationEntity() {
-        this.creationTimestamp = LocalDateTime.now();
-    }
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime creationTimestamp;
 
     /**
      * Dictates the current phase in the reservation's lifecycle, from initial request to final outcome.
