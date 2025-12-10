@@ -260,7 +260,7 @@ components:
       type: object
       properties:
         authDetails:
-          type: string
+          type: object
           properties:
             userId:
               type: string
@@ -301,21 +301,21 @@ components:
         status:
           type: string
           readOnly: true
-          x-extensible-enum: [ PAID, FAILED, REFUNDED ]
+          x-extensible-enum: [PAID, FAILED, REFUNDED]
         order_id:
           type: string
           format: uuid
           nullable: true
     Balance:
-      type: object
-      properties:
-        total:
-          type: number
-          format: double
-        transactions:
-          type: array
-          items:
-            $ref: '#/components/schemas/Transaction'
+        type: object
+        properties:
+          total:
+            type: number
+            format: double
+          transactions:
+            type: array
+            items:
+              $ref: '#/components/schemas/Transaction'
 
 security:
   - BearerAuth: [ ]
