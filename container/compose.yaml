@@ -48,5 +48,5 @@ services:
       #KEYCLOAK_IMPORT: /vs/dako-realm.json
     # Please add this extra_hosts config and use the run-containers.ps1 script on windows if the
     # payment service notifications from keycloak are not working
-    extra_hosts:
-      - "host.docker.internal:${HOST_IP}"
+#    extra_hosts:
+#      - "host.docker.internal:${HOST_IP}"

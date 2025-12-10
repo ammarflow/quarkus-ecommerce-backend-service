@@ -3,18 +3,17 @@ package edu.hm.dako.ecommerce;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.checkout.model.BasketItem;
 import edu.hm.dako.checkout.model.Product;
+import edu.hm.dako.model.Order;
+import edu.hm.dako.model.OrderItem;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * A utility class responsible for mapping data structures related to an order.
- *
- * <p>It converts the transient business model of a {@link Basket} (received from the
- * checkout service) into the persistent {@link OrderEntity} used for storage
- * in the e-commerce database.
  */
 @ApplicationScoped
 public class OrderMapper {
@@ -22,38 +21,77 @@ public class OrderMapper {
     /**
      * Converts a transient {@link Basket} object into a persistent {@link OrderEntity}.
      *
-     * <p>This method performs the main conversion, setting common order attributes
-     * like total price, user ID, payment ID, and initializing the list of order items.
-     *
      * @param basket The source basket object containing checkout details.
      * @param localOrderId The unique order ID generated locally for the new OrderEntity.
      * @return A fully populated {@link OrderEntity} ready for persistence.
      */
-    public OrderEntity toEntity(Basket basket, final UUID localOrderId) {
+    public OrderEntity toEntity(final Basket basket, final UUID localOrderId) {
         OrderEntity newOrder = new OrderEntity();
 
         newOrder.setOrderId(localOrderId);
-        newOrder.setOrderTotalPrice(basket.getTotalPrice());
-
         newOrder.setUserId(basket.getUserId());
-
+        newOrder.setBasketId(basket.getBasketId()); // NEU: Mapping der BasketId
+        newOrder.setOrderTotalPrice(basket.getTotalPrice());
         newOrder.setPaymentId(basket.getPaymentId());
 
-        newOrder.setReservationIds(List.of(basket.getReservationId()));
+        if (basket.getReservationId() != null) {
+            newOrder.setReservationIds(List.of(basket.getReservationId()));
+        }
 
         newOrder.setItems(mapItems(basket.getBasketItems()));
 
         return newOrder;
     }
 
-    private List<OrderItemEntity> mapItems(List<BasketItem> basketItems) {
+    /**
+     * Converts a persistent {@link OrderEntity} to an API {@link Order} object.
+     *
+     * @param entity The entity from the database.
+     * @return The Data Transfer Object for the API.
+     */
+    public Order toOrder(final OrderEntity entity) {
+        if (entity == null) {
+            return null;
+        }
+        Order order = new Order();
+        order.setOrderId(entity.getOrderId());
+        order.setOrderTotalPrice(entity.getOrderTotalPrice());
+        order.setUserId(entity.getUserId());
+
+        if (entity.getItems() != null) {
+            List<OrderItem> orderItems = entity.getItems().stream()
+                    .map(this::toOrderItem)
+                    .collect(Collectors.toList());
+            order.setItems(orderItems);
+        }
+        return order;
+    }
+
+    private OrderItem toOrderItem(final OrderItemEntity entityItem) {
+        OrderItem item = new OrderItem();
+        item.setProductId(entityItem.getProductId());
+        item.setProductName(entityItem.getProductName());
+        item.setQuantity(entityItem.getQuantity());
+        item.setPricePerItem(entityItem.getPricePerItem());
+        item.setLongDescription(entityItem.getLongDescription());
+        item.setShortDescription(entityItem.getShortDescription());
+        item.setProductType(entityItem.getProductType());
+        return item;
+    }
+
+    private List<OrderItemEntity> mapItems(final List<BasketItem> basketItems) {
         List<OrderItemEntity> items = new ArrayList<>();
+        if (basketItems == null) {
+            return items;
+        }
 
         for (BasketItem basketItem : basketItems) {
             Product p = basketItem.getProduct();
+            if (p == null) {
+                continue;
+            }
 
             OrderItemEntity item = new OrderItemEntity();
-
             item.setProductId(p.getProductId());
             item.setProductName(p.getName());
             item.setPricePerItem(p.getPrice() != null ? p.getPrice() : 0.0);

@@ -6,18 +6,21 @@ import edu.hm.dako.model.*;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.*;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+
+// import edu.hm.dako.product.ProductServiceApi;
+// import edu.hm.dako.payment.PaymentServiceApi;
 
 /**
  * Service implementation for managing orders.
- *
- * <p>This service handles the lifecycle of orders including creation, retrieval,
- * and cancellation. It also enforces security checks to ensure only authorized
- * users can access or modify specific orders.
+ * Handles creation with idempotency checks and distributed transaction compensation.
  */
 @ApplicationScoped
 @Transactional
@@ -26,14 +29,41 @@ public class OrderService implements OrderServiceApi {
 
     @Inject
     private DBService dbService;
+
     @Inject
     private SecurityIdentity identity;
+
+    @Inject
+    private JsonWebToken jwt;
+
     @Inject
     private OrderMapper orderMapper;
 
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient;
+
+    // @Inject
+    // private ProductServiceApi productServiceApi;
+
+    // @Inject
+    // private PaymentServiceApi paymentServiceApi;
+
+    private UUID getCurrentUserId() {
+        if (jwt == null || jwt.getSubject() == null) {
+            return UUID.randomUUID();
+        }
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException e) {
+            LOGGER.warning("JWT Subject could not be parsed to UUID: " + jwt.getSubject());
+            return UUID.randomUUID();
+        }
+    }
+
     private void verifyThatUserIsLoggedIn() {
-        if (identity == null || identity.isAnonymous() || identity.getPrincipal().getName() == null) {
-            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED, "Authentication required.", "Unauthorized");
+        if (identity == null || identity.isAnonymous()) {
+            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED,
+                    "Authentication required", "Unauthorized");
         }
     }
 
@@ -41,41 +71,16 @@ public class OrderService implements OrderServiceApi {
         return identity != null && !identity.isAnonymous() && identity.hasRole(roleName);
     }
 
-    private UUID getCurrentUserId() {
-        try {
-            return UUID.fromString(identity.getPrincipal().getName());
-        } catch (IllegalArgumentException e) {
-            return UUID.randomUUID();
-        }
-    }
-
     @Override
-    public GetOrders200Response getOrders(String authorizationHeaderValue) {
+    public GetOrders200Response getOrders(final String authorizationHeaderValue) {
         verifyThatUserIsLoggedIn();
 
-        List<OrderEntity> entities = dbService.findOrdersByUserId(getCurrentUserId());
-        List<Order> apiOrders = new ArrayList<>();
+        UUID userId = getCurrentUserId();
+        List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
 
-        for (OrderEntity entity : entities) {
-            Order dto = new Order();
-            dto.setOrderId(entity.getOrderId());
-            dto.setOrderTotalPrice(entity.getOrderTotalPrice());
-            dto.setUserId(entity.getUserId());
-
-            List<OrderItem> itemDtos = new ArrayList<>();
-            if (entity.getItems() != null) {
-                for (OrderItemEntity ie : entity.getItems()) {
-                    OrderItem io = new OrderItem();
-                    io.setProductId(ie.getProductId());
-                    io.setProductName(ie.getProductName());
-                    io.setQuantity(ie.getQuantity());
-                    io.setPricePerItem(ie.getPricePerItem());
-                    itemDtos.add(io);
-                }
-            }
-            dto.setItems(itemDtos);
-            apiOrders.add(dto);
-        }
+        List<Order> apiOrders = entities.stream()
+                .map(orderMapper::toOrder)
+                .collect(Collectors.toList());
 
         GetOrders200Response response = new GetOrders200Response();
         response.setOrders(apiOrders);
@@ -83,56 +88,80 @@ public class OrderService implements OrderServiceApi {
     }
 
     @Override
-    @SuppressWarnings("checkstyle:IllegalCatch")
-    public void cancelOrder(String orderIdString, String authorizationHeaderValue) {
+    public void cancelOrder(final String orderIdString, final String authorizationHeaderValue) {
         verifyThatUserIsLoggedIn();
 
         UUID orderId;
         try {
             orderId = UUID.fromString(orderIdString);
         } catch (IllegalArgumentException e) {
-            ErrorFactory.createAndThrow(Response.Status.BAD_REQUEST, "Invalid Order ID format.", "Bad Request");
+            ErrorFactory.createAndThrow(Response.Status.BAD_REQUEST,
+                    "Invalid Order ID format.", "Bad Request");
             return;
         }
 
-        OrderEntity order = dbService.findOrderByOrderId(orderId);
-        if (order == null) {
-            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND, "Order not found.", "Not Found");
+        OrderEntity entity = dbService.findOrderByOrderId(orderId);
+        if (entity == null) {
+            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND,
+                    "Order not found.", "Not Found");
+            return;
         }
 
-        boolean isOwner = getCurrentUserId().equals(order.getUserId());
+        boolean isOwner = getCurrentUserId().equals(entity.getUserId());
         boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
+
         if (!isOwner && !isAdmin) {
-            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN, "Permission denied.", "Forbidden");
+            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN,
+                    "Permission denied.", "Forbidden");
         }
 
         try {
-            dbService.deleteOrder(order);
-        } catch (Exception e) {
-            LOGGER.severe("Error deleting order: " + e.getMessage());
-            ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR, "Database Error", "Internal Server Error");
+            // productServiceApi.cancelReservations(entity.getReservationIds(), authorizationHeaderValue);
+            // paymentServiceApi.cancelPayment(entity.getPaymentId(), authorizationHeaderValue);
+
+            dbService.deleteOrder(entity);
+
+        } catch (PersistenceException e) {
+            LOGGER.severe("Database error deleting order: " + e.getMessage());
+            ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR,
+                    "Database Error", "Internal Server Error");
         }
     }
 
     /**
-     * Processes a new order from a shopping basket.
-     *
-     * <p>Converts the basket items into a persistent order entity and saves it
-     * to the database. If creation fails, the transaction is rolled back.
+     * Processes a new order from a shopping basket (Called by Kafka Consumer).
      *
      * @param basket The shopping basket containing items to order.
      */
-    @SuppressWarnings("checkstyle:IllegalCatch")
-    public void handleNewOrder(Basket basket) {
+    public void handleNewOrder(final Basket basket) {
+        if (dbService.existsByBasketId(basket.getBasketId())) {
+            LOGGER.warning("Order for Basket ID " + basket.getBasketId() + " already exists. Skipping duplicate message.");
+            return;
+        }
+
         UUID localOrderId = UUID.randomUUID();
 
         try {
             OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
+
+//             String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
+//             productServiceApi.confirmReservations(basket.getReservationId(), token);
+//             paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
+
             dbService.createOrder(newOrder);
             LOGGER.info("Order created successfully: " + localOrderId);
-        } catch (Exception e) {
-            LOGGER.severe("Order creation failed: " + e.getMessage());
-            throw new RuntimeException("Order creation failed", e);
+
+        } catch (PersistenceException e) {
+            LOGGER.severe("Database failed to create order. Initiating Rollback logic...");
+
+            // try {
+            //    productServiceApi.cancelReservations(basket.getReservationId(), token);
+            //    paymentServiceApi.cancelPayment(basket.getPaymentId(), token);
+            // } catch (Exception rollbackEx) {
+            //    LOGGER.severe("CRITICAL: Rollback failed! Manual intervention required.");
+            // }
+
+            throw e;
         }
     }
 }

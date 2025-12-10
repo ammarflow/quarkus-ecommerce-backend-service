@@ -14,7 +14,7 @@ public class ApiClientsFactory {
      * @param basePath The base URL of the target service (e.g., http://localhost:8083).
      * @return The configured ApiClient instance.
      */
-    public ApiClient getApiClient(String basePath) {
+    public ApiClient getApiClient(final String basePath) {
         ApiClient apiClient = new ApiClient();
         apiClient.setBasePath(basePath);
         return apiClient;

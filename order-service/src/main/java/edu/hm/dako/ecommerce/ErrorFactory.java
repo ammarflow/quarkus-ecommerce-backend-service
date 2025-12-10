@@ -15,7 +15,8 @@ public class ErrorFactory {
      * @param detail A detailed description of the error.
      * @param title A short summary of the error.
      */
-    public static void createAndThrow(Response.Status status, String detail, String title) {
+    public static void createAndThrow(final Response.Status status,
+                                      final String detail, final String title) {
         Problem problem = new Problem();
         problem.setDetail(detail);
         problem.setInstance("http://localhost:8084/orders");
