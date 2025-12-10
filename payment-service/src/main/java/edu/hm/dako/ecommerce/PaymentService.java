@@ -1,10 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.PaymentServiceApi;
-import edu.hm.dako.model.Balance;
-import edu.hm.dako.model.Problem;
-import edu.hm.dako.model.Transaction;
-import edu.hm.dako.model.UserRegistration;
+import edu.hm.dako.model.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -31,7 +28,7 @@ public class PaymentService implements PaymentServiceApi {
     private DBService dbService;
 
     @Inject
-    SecurityValidator securityValidator;
+    private SecurityValidator securityValidator;
 
     /**
      * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
@@ -165,7 +162,7 @@ public class PaymentService implements PaymentServiceApi {
      * @param authorizationHeaderValue The authorization header (optional validation).
      */
     @Override
-    public void keycloakWebhook(final UserRegistration userRegistration, String authorizationHeaderValue) {
+    public void keycloakWebhook(final UserRegistration userRegistration, final String authorizationHeaderValue) {
         LOGGER.info("keycloakWebhook called");
 
         securityValidator.validateToken(authorizationHeaderValue);
@@ -175,8 +172,7 @@ public class PaymentService implements PaymentServiceApi {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "UserRegistration body is missing.");
         }
 
-        var authDetails = userRegistration != null ? userRegistration.getAuthDetails() : null;
-        if (authDetails == null || authDetails.getUserId() == null) {
+        UserRegistrationAuthDetails authDetails = userRegistration != null ? userRegistration.getAuthDetails() : null;        if (authDetails == null || authDetails.getUserId() == null) {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing authDetails or userId.");
             return;
         }

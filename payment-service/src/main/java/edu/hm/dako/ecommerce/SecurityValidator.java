@@ -8,19 +8,22 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.logging.Logger;
 
+/**
+ * Validates security tokens and checks user roles against the JWT.
+ */
 @ApplicationScoped
 public class SecurityValidator {
     private static final Logger LOGGER = Logger.getLogger(SecurityValidator.class.getName());
 
     @Inject
-    JsonWebToken jwt;
+    private JsonWebToken jwt;
 
     /**
      * Validates the presence and format of the Bearer token.
      *
      * @param authorizationHeaderValue The raw Authorization header string.
      */
-    public void validateToken(String authorizationHeaderValue) {
+    public void validateToken(final String authorizationHeaderValue) {
         if (authorizationHeaderValue == null || !authorizationHeaderValue.startsWith("Bearer ")) {
             throwProblem(Response.Status.UNAUTHORIZED, "No valid Bearer token provided.");
         }
@@ -36,7 +39,7 @@ public class SecurityValidator {
      *
      * @param requiredRole The role required to access the resource.
      */
-    public void ensureUserHasRole(String requiredRole) {
+    public void ensureUserHasRole(final String requiredRole) {
         if (!jwt.getGroups().contains(requiredRole)) {
             LOGGER.warning("User " + jwt.getName() + " missing role: " + requiredRole);
             throwProblem(Response.Status.FORBIDDEN, "User missing required role: " + requiredRole);
@@ -50,7 +53,7 @@ public class SecurityValidator {
      * @param role The role to check for.
      * @return true if the user has the role, false otherwise.
      */
-    public boolean hasRole(String role) {
+    public boolean hasRole(final String role) {
         return jwt.getGroups().contains(role);
     }
 
@@ -74,7 +77,7 @@ public class SecurityValidator {
      * @param status The HTTP status code.
      * @param detail The error detail message.
      */
-    private void throwProblem(Response.Status status, String detail) {
+    private void throwProblem(final Response.Status status, final String detail) {
         throw new WebApplicationException(detail, status);
     }
 }
