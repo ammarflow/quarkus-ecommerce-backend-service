@@ -64,7 +64,7 @@ public class KafkaMessageConsumer {
         }
 
         try {
-            LOGGER.info("Verwende MOCK Basket Daten für Basket-ID: " + basketId);
+            LOGGER.info("MOCK Basket Daten für Basket-ID: " + basketId);
 
             Basket basket = mockGetBasket(basketId);
 
