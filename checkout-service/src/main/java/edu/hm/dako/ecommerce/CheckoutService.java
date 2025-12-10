@@ -166,7 +166,7 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     private Reservation mockReserveProducts() {
-        LOGGER.info("PHASE 3: ProductService.reserveProducts() would be called here.");
+        LOGGER.info("PHASE 3: ProductService.reserveProducts() would be called right here.");
 
         Reservation r = new Reservation(UUID.randomUUID());
 
