@@ -1,11 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.PaymentServiceApi;
-import edu.hm.dako.model.Balance;
-import edu.hm.dako.model.Problem;
-import edu.hm.dako.model.Transaction;
-import edu.hm.dako.model.UserRegistration;
-import io.quarkus.security.identity.SecurityIdentity;
+import edu.hm.dako.model.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -24,11 +20,15 @@ import java.util.logging.Logger;
 public class PaymentService implements PaymentServiceApi {
     private static final Logger LOGGER = Logger.getLogger(PaymentService.class.getName());
 
+    private static final String ROLE_ADMIN = "webshopadmin";
+    private static final String ROLE_ORDER_SERVICE = "order-service";
+    private static final String ROLE_CUSTOMER = "user";
+
     @Inject
     private DBService dbService;
 
     @Inject
-    private SecurityIdentity identity;
+    private SecurityValidator securityValidator;
 
     /**
      * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
@@ -53,45 +53,20 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Safely extracts the User ID from the SecurityContext/Token.
-     *
-     * @return The User ID extracted from the JWT token.
-     * @throws WebApplicationException if the user is anonymous or the ID is missing.
-     */
-    private String getCurrentUserId() {
-        if (identity.isAnonymous()) {
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "User is not logged in.");
-        }
-        String userId = identity.getPrincipal().getName();
-        if (userId == null) {
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Token contains no user ID.");
-        }
-        return userId;
-    }
-
-    private void validateToken(final String authorizationHeaderValue) {
-        LOGGER.info("Validating token...");
-        if (authorizationHeaderValue == null || !authorizationHeaderValue.startsWith("Bearer ")) {
-            throwProblem(Response.Status.UNAUTHORIZED, "Missing Token", "No valid Bearer token provided.");
-        }
-    }
-
-    /**
      * Cancels a transaction (Refund).
      * This will be implemented in Phase 3.
      */
     @Override
     public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
-        // Logic for Phase 3:
-        // 1. Find transaction
-        // 2. Check if user is authorized
-        // 3. Create new Refund-Transaction (negative amount)
-        // 4. Refund credits to user
+        securityValidator.validateToken(authorizationHeaderValue);
+        securityValidator.ensureUserHasRole(ROLE_ADMIN);
+
+        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
     }
 
     /**
      * Creates a new payment transaction.
+     * * Called by the Order-Service when a customer places an order.
      *
      * @param transaction              The transaction details sent by the client (contains revenue).
      * @param authorizationHeaderValue The JWT Bearer token.
@@ -99,59 +74,84 @@ public class PaymentService implements PaymentServiceApi {
      */
     @Override
     public Transaction createTransaction(final Transaction transaction, final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
+        LOGGER.info("createTransaction called");
 
-        String customerId = getCurrentUserId();
+        securityValidator.validateToken(authorizationHeaderValue);
+        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
-        Double amountWrapper = transaction.getAmount();
+        if (transaction == null || transaction.getAmount() == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Transaction body or amount is missing");
+            return null;
+        }
 
-        double amount = (amountWrapper != null) ? amountWrapper : 0.0;
+        double amount = transaction.getAmount();
 
         if (amount <= 0) {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Amount must be positive.");
         }
 
-        UserCreditEntity credit = dbService.getUserCredit(customerId);
+        UUID userIdFromTransaction = transaction.getUserId();
+        if (userIdFromTransaction == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Missing User", "Transaction must contain a userId.");
+            return null;
+        }
+
+        String userIdString = userIdFromTransaction.toString();
+
+        UserCreditEntity credit = dbService.getUserCredit(userIdString);
         if (credit == null) {
             throwProblem(Response.Status.FORBIDDEN, "User Not Found", "No credit account found for this user.");
             return null;
         }
 
         double currentBalance = credit.getBalance();
-
         if (currentBalance < amount) {
             throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User has not enough credits.");
         }
 
         credit.setBalance(currentBalance - amount);
         dbService.updateUserCredit(credit);
+        LOGGER.info("Credits updated. New balance for " + userIdString + ": " + credit.getBalance());
+
+        String newTransactionId = UUID.randomUUID().toString();
 
         TransactionEntity entity = new TransactionEntity();
-        entity.setTransactionId(UUID.randomUUID().toString());
-        entity.setUserId(customerId);
+        entity.setTransactionId(newTransactionId);
+        entity.setUserId(userIdString);
         entity.setAmount(amount);
         entity.setStatus("PAID");
+
         dbService.saveTransaction(entity);
 
         Transaction response = new Transaction();
-        response.setTransactionId(UUID.fromString(entity.getTransactionId()));
-        response.setUserId(UUID.fromString(customerId));
-        response.setAmount(entity.getAmount());
+        response.setTransactionId(UUID.fromString(newTransactionId));
+        response.setUserId(userIdFromTransaction);
+        response.setAmount(amount);
         response.setStatus(entity.getStatus());
 
         return response;
     }
 
     /**
-     * Retrieves the total balance and transactions (Admin only).
-     * This will be implemented in Phase 3.
+     * Retrieves the balance for the calling user.
+     * Can be called by the User directly (Frontend) or Admin.
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
-        // Logic for Phase 3: Admin Role Check & Balance Calculation
-        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
-        return null;
+        LOGGER.info("getBalance called");
+
+        securityValidator.validateToken(authorizationHeaderValue);
+
+        boolean isAdmin = securityValidator.hasRole(ROLE_ADMIN);
+        boolean isCustomer = securityValidator.hasRole(ROLE_CUSTOMER);
+
+        if (!isAdmin && !isCustomer) {
+            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Insufficient permissions to view balance.");
+        }
+
+        String userId = securityValidator.getUserIdFromToken();
+
+        return dbService.getBalanceForUser(userId);
     }
 
     /**
@@ -162,21 +162,32 @@ public class PaymentService implements PaymentServiceApi {
      * @param authorizationHeaderValue The authorization header (optional validation).
      */
     @Override
-    public void keycloakWebhook(final UserRegistration userRegistration, String authorizationHeaderValue) {
-        if (userRegistration.getAuthDetails() == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing userId in webhook.");
+    public void keycloakWebhook(final UserRegistration userRegistration, final String authorizationHeaderValue) {
+        LOGGER.info("keycloakWebhook called");
+
+        securityValidator.validateToken(authorizationHeaderValue);
+        securityValidator.ensureUserHasRole(ROLE_ADMIN);
+
+        if (userRegistration == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "UserRegistration body is missing.");
         }
 
-        String userId = userRegistration.getAuthDetails().toString();
-        LOGGER.info("Webhook received for User: " + userId);
-
-        if (dbService.getUserCredit(userId) == null) {
-            double initialCredits = 300.00;
-            dbService.createUserCredit(userId, initialCredits);
-            LOGGER.info("Initialized " + initialCredits + " credits for user " + userId);
-        } else {
-            LOGGER.info("User already exists, skipping initialization.");
+        UserRegistrationAuthDetails authDetails = userRegistration != null ? userRegistration.getAuthDetails() : null;        if (authDetails == null || authDetails.getUserId() == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing authDetails or userId.");
+            return;
         }
+
+        String userId = String.valueOf(authDetails.getUserId());
+
+        if (dbService.getUserCredit(userId) != null) {
+            LOGGER.info("User " + userId + " already has an account. Skipping.");
+            return;
+        }
+
+        double initialCredits = 0.0;
+
+        dbService.createUserAccount(userId, initialCredits);
+        LOGGER.info("Initialized account for user " + userId + " with " + initialCredits + " credits.");
     }
 
     /**
@@ -185,12 +196,10 @@ public class PaymentService implements PaymentServiceApi {
      */
     @Override
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
-        validateToken(authorizationHeaderValue);
-        // Logic for Phase 3:
-        // 1. Find transaction by ID
-        // 2. Read transaction.getOrderId()
-        // 3. Update Entity and save
-        // 4. Return updated DTO
+        securityValidator.validateToken(authorizationHeaderValue);
+        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
+
+        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
         return null;
     }
 }
