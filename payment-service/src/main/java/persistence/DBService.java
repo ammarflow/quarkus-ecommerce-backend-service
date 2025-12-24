@@ -1,10 +1,12 @@
-package edu.hm.dako.ecommerce;
+package persistence;
 
 import edu.hm.dako.model.Balance;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+
+import java.util.List;
 
 /**
  * This service can be used to interact with an in-memory relational database called H2.
@@ -21,20 +23,45 @@ public class DBService {
     private EntityManager em;
 
     /**
+     * Calculates the total revenue of the webshop by summing all transaction amounts.
+     * Uses a direct JPQL query for performance.
+     *
+     * @return The sum of all transaction amounts, or 0.0 if no transactions exist.
+     */
+    public Double getTotalRevenue() {
+        Double sum = em.createQuery("SELECT SUM(t.amount) FROM TransactionEntity t", Double.class)
+                .getSingleResult();
+
+        return (sum != null) ? sum : 0.0;
+    }
+
+    /**
+     * Retrieves all transactions from the database.
+     * Used by Admin to see transaction history.
+     *
+     * @return List of all TransactionEntities.
+     */
+    public List<TransactionEntity> getAllTransactions() {
+        return em.createQuery("SELECT t FROM TransactionEntity t", TransactionEntity.class)
+                .getResultList();
+    }
+
+    /**
      * Creates a new credit account for a user with an initial balance.
      * The new entity is persisted to the database.
      *
      * @param userId         The unique identifier of the user.
      * @param initialBalance The starting balance for the user.
      */
+    @Transactional
     public void createUserCredit(final String userId, final double initialBalance) {
         UserCreditEntity credit = new UserCreditEntity(userId, initialBalance);
         em.persist(credit);
     }
 
     /**
-     * Retrieves a user's credit account by their User ID.
-     * Uses the EntityManager to find the entity by its primary key.
+     * Retrieves a user's credit account with a PESSIMISTIC_WRITE lock.
+     * This prevents race conditions during payment processing.
      *
      * @param userId The unique identifier of the user (Primary Key).
      * @return The UserCreditEntity entity if found, otherwise null.
@@ -44,11 +71,21 @@ public class DBService {
     }
 
     /**
+     * Retrieves user credit without locking (for read-only access).
+     *
+     * @param userId The unique identifier.
+     * @return The entity or null.
+     */
+    public UserCreditEntity getUserCreditReadOnly(final String userId) {
+        return em.find(UserCreditEntity.class, userId);
+    }
+
+    /**
      * Updates an existing user credit account in the database.
-     * Merges the state of the provided entity into the current persistence context.
      *
      * @param credit The UserCreditEntity entity containing the updated balance.
      */
+    @Transactional
     public void updateUserCredit(final UserCreditEntity credit) {
         em.merge(credit);
     }
@@ -58,6 +95,7 @@ public class DBService {
      *
      * @param transactionEntity The transaction entity details to be saved.
      */
+    @Transactional
     public void saveTransaction(final TransactionEntity transactionEntity) {
         em.persist(transactionEntity);
     }
@@ -69,7 +107,7 @@ public class DBService {
      * @return The Balance object containing the total credits.
      */
     public Balance getBalanceForUser(final String userId) {
-        UserCreditEntity credit = getUserCredit(userId);
+        UserCreditEntity credit = getUserCreditReadOnly(userId);
 
         Balance balance = new Balance();
         if (credit != null) {
