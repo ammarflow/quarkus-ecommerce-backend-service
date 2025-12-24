@@ -1,33 +1,43 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.persistence;
 
 import jakarta.persistence.*;
 
 import java.util.UUID;
 
 /**
- * Represents a single item inside a persisted basket.
+ * Represents a single item inside a persisted basket entity.
  */
 @Entity
+@Table(name = "basket_items")
 public class BasketItemEntity {
 
     @Id
-    @Column(nullable = false, updatable = false)
+    @Column(name = "basket_item_id", nullable = false, updatable = false)
     private UUID basketItemId;
 
-    @Column(nullable = false)
+    @Column(name = "product_id", nullable = false)
     private UUID productId;
 
-    @Column(nullable = false)
+    @Column(name = "amount", nullable = false)
     private int amount;
 
+    @Column(name = "name")
     private String name;
+
+    @Column(name = "price", nullable = false)
     private double price;
+
+    @Column(name = "short_desc")
     private String shortDesc;
+
+    @Column(name = "description")
     private String description;
+
+    @Column(name = "product_type")
     private String productType;
 
-    @ManyToOne
-    @JoinColumn(name = "basketId", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "basket_id", nullable = false)
     private BasketEntity basket;
 
     /**
@@ -105,7 +115,7 @@ public class BasketItemEntity {
     public BasketEntity getBasket() {
         return basket;
     }
-
+    
     public void setBasket(final BasketEntity basket) {
         this.basket = basket;
     }
