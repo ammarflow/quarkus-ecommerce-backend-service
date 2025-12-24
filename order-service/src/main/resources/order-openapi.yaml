@@ -166,4 +166,4 @@ components:
         - price_per_item
         - product_id
 security:
-  - bearerAuth: []
+  - BearerAuth: []

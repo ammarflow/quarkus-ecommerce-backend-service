@@ -35,7 +35,7 @@ public class OrderMapper {
         newOrder.setPaymentId(basket.getPaymentId());
 
         if (basket.getReservationId() != null) {
-            newOrder.setReservationIds(List.of(basket.getReservationId()));
+            newOrder.setReservationId(basket.getReservationId());
         }
 
         newOrder.setItems(mapItems(basket.getBasketItems()));

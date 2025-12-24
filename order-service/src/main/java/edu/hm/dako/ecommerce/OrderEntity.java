@@ -15,8 +15,7 @@ import java.util.UUID;
 public class OrderEntity {
 
     @Id
-    @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
-    @GeneratedValue(generator = "orderSeq")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, unique = true)
@@ -31,10 +30,8 @@ public class OrderEntity {
     @Column(nullable = false, unique = true)
     private UUID basketId;
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "order_reservation_ids", joinColumns = @JoinColumn(name = "order_id"))
     @Column(name = "reservation_id")
-    private List<UUID> reservationIds = new ArrayList<>();
+    private UUID reservationId;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
@@ -87,12 +84,12 @@ public class OrderEntity {
         this.basketId = basketId;
     }
 
-    public List<UUID> getReservationIds() {
-        return reservationIds;
+    public UUID getReservationId() {
+        return reservationId;
     }
 
-    public void setReservationIds(final List<UUID> reservationIds) {
-        this.reservationIds = reservationIds;
+    public void setReservationId(final UUID reservationIds) {
+        this.reservationId = reservationIds;
     }
 
     public List<OrderItemEntity> getItems() {

@@ -23,13 +23,13 @@ public class KafkaMessageConsumer {
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
     @Inject
-    private OrderService orderService;
+    OrderService orderService;
 
     @Inject
-    private KeycloakOidcClient keycloakOidcClient;
+    KeycloakOidcClient keycloakOidcClient;
 
     @Inject
-    private ObjectMapper objectMapper;
+    ObjectMapper objectMapper;
 
     private final CheckoutServiceApi checkoutServiceApi;
 
