@@ -341,11 +341,6 @@ components:
       required:
         - product_id
         - quantity
-        - name
-        - price
-        - short_description
-        - description
-        - product_type
       properties:
         product_id:
           type: string

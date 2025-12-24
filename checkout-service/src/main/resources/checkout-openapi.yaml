@@ -14,8 +14,8 @@ paths:
     post:
       summary: Create a new basket and trigger checkout.
       description: >
-        Creates a basket for the authenticated user, reserves all items, processes payment
-        and emits an event for the Order Service.
+        Creates a basket for the authenticated user, reserves all items via the Product Service,
+        processes payment via the Payment Service and emits an event for the Order Service.
       tags:
         - Checkout Service
       operationId: initializeBasket
@@ -26,14 +26,14 @@ paths:
             schema:
               $ref: '#/components/schemas/Basket'
       responses:
-        201:
+        200:
           description: Basket successfully created and checkout completed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Basket'
         400:
-          description: Invalid basket payload or missing required fields (e.g. empty basket_items, missing product fields).
+          description: Invalid basket payload (e.g. empty basket_items, missing product_id or non-positive amount).
           content:
             application/problem+json:
               schema:
@@ -57,12 +57,11 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Unexpected error occurred.
+          description: Unexpected error.
           content:
             application/problem+json:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
-  
   
   /baskets/{basket_id}:
     get:
@@ -77,6 +76,7 @@ paths:
         - name: basket_id
           in: path
           required: true
+          description: ID of the basket to retrieve.
           schema:
             type: string
             format: uuid
@@ -113,7 +113,7 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         default:
-          description: Unexpected error occurred.
+          description: Unexpected error.
           content:
             application/problem+json:
               schema:
@@ -155,12 +155,12 @@ components:
         payment_id:
           type: string
           format: uuid
-          description: Identifier from Payment Service.
+          description: ID of the payment transaction.
           readOnly: true
         reservation_id:
           type: string
           format: uuid
-          description: Identifier from Product Service.
+          description: ID of the product reservation.
           readOnly: true
 
     BasketItem:
@@ -168,6 +168,7 @@ components:
       description: Represents a single product entry within a basket.
       required:
         - amount
+        - product
       properties:
         basket_item_id:
           type: string
@@ -184,13 +185,14 @@ components:
 
     Product:
       type: object
-      description: product data at checkout time.
+      description: Product data at checkout time.
+      required:
+        - product_id
       properties:
         product_id:
           type: string
           format: uuid
           description: ID of the product to be reserved.
-          readOnly: true
         name:
           type: string
           readOnly: true
@@ -221,8 +223,9 @@ components:
           description: Identifier of the newly created basket.
         event_type:
           type: string
-          description: Type of the event
-
+          description: Kind of basket event.
+          x-extensible-enum:
+            - BASKET_CREATED
 
 security:
   - BearerAuth: [ ]
