@@ -23,7 +23,7 @@ for this purpose and is started automatically when the service starts, examples 
 from this database can be found in the following code locations:
 
     edu.hm.dako.ecommerce.persistence.DBService (service that interacts with the database)
-    edu.hm.dako.ecommerce.persistence.BasketEntity (data that is being stored in the database)
+    edu.hm.dako.ecommerce.persistence.TransactionEntity (data that is being stored in the database)
     edu.hm.dako.ecommerce.PaymentService.handlePersistenceIfRequired (example on how to use the TestEntity and DBService)
 
 # Registering Webhook for Keycloak Registrations
