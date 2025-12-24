@@ -1,4 +1,4 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.messaging;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

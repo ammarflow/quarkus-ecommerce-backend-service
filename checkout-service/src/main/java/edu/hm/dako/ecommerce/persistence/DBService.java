@@ -1,4 +1,4 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.persistence;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -40,6 +40,9 @@ public class DBService {
      * @return the stored BasketEntity or null if not found
      */
     public BasketEntity getBasket(final UUID basketId) {
+        if (basketId == null) {
+            return null;
+        }
         return em.find(BasketEntity.class, basketId);
     }
 }
