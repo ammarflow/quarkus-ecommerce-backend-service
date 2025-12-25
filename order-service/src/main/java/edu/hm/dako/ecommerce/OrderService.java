@@ -71,6 +71,7 @@ public class OrderService implements OrderServiceApi {
                     updateStatus,
                     headers
             );
+
             Transaction updateRequest = new Transaction();
             updateRequest.setOrderId(orderEntity.getOrderId());
             getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
