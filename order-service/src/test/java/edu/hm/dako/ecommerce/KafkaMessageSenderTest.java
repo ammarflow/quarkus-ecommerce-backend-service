@@ -42,3 +42,52 @@ public class KafkaMessageSenderTest {
     }
 
 }
+//package edu.hm.dako.ecommerce;
+//
+//import edu.hm.dako.checkout.model.BasketEvent;
+//import edu.hm.dako.ecommerce.messaging.KafkaService;
+//import io.quarkus.test.junit.QuarkusTest;
+//import jakarta.inject.Inject;
+//import jakarta.persistence.EntityManager;
+//import jakarta.transaction.Transactional;
+//import org.junit.jupiter.api.Assertions;
+//import org.junit.jupiter.api.Test;
+//
+//import java.util.UUID;
+//import java.util.concurrent.TimeUnit;
+//
+//import static org.awaitility.Awaitility.await;
+//
+//@QuarkusTest
+//public class KafkaMessageSenderTest {
+//
+//    @Inject
+//    KafkaService kafkaService;
+//
+//    @Inject
+//    DBService dbService;
+//
+//    @Test
+//    public void testFullOrderWorkflow() throws Exception {
+//        // 1. Setup: Wir simulieren ein Event, wie es vom Checkout-Service kommt
+//        UUID testBasketId = UUID.fromString("ca82e00e-fd23-48a6-9723-5cd63b6fd6db"); // Muss im Checkout existieren!
+//
+//        BasketEvent event = new BasketEvent();
+//        event.setBasketId(testBasketId);
+//        event.setEventType("BASKET_CREATED");
+//
+//        // 2. Sende Event an Kafka (simuliert Checkout)
+//        System.out.println("Sending Kafka Event: " + event);
+//        kafkaService.publishEvent(event);
+//
+//        // 3. Warten & Prüfen: Hat der OrderService das verarbeitet und eine Order angelegt?
+//        // Awaitility wartet bis zu 10 Sekunden, ob die Bedingung wahr wird
+//        await().atMost(10, TimeUnit.SECONDS).until(() -> {
+//            // Wir prüfen direkt in der DB, ob eine Order für diesen Basket existiert
+//            return dbService.existsByBasketId(testBasketId);
+//        });
+//
+//        // Wenn wir hier ankommen, war der Test erfolgreich!
+//        Assertions.assertTrue(dbService.existsByBasketId(testBasketId), "Order wurde nicht erstellt!");
+//    }
+//}

@@ -9,99 +9,94 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * A utility class responsible for mapping data structures related to an order.
+ * Maps between API models and persistent entities for the Order Service.
  */
 @ApplicationScoped
 public class OrderMapper {
 
     /**
-     * Converts a transient {@link Basket} object into a persistent {@link OrderEntity}.
+     * Maps a Basket to a new OrderEntity.
      *
-     * @param basket The source basket object containing checkout details.
-     * @param localOrderId The unique order ID generated locally for the new OrderEntity.
-     * @return A fully populated {@link OrderEntity} ready for persistence.
+     * @param basket The source basket from the Checkout Service.
+     * @return A populated OrderEntity.
      */
-    public OrderEntity toEntity(final Basket basket, final UUID localOrderId) {
-        OrderEntity newOrder = new OrderEntity();
+    public OrderEntity toEntity(final Basket basket) {
+        OrderEntity orderEntity = new OrderEntity();
 
-        newOrder.setOrderId(localOrderId);
-        newOrder.setUserId(basket.getUserId());
-        newOrder.setBasketId(basket.getBasketId()); // NEU: Mapping der BasketId
-        newOrder.setOrderTotalPrice(basket.getTotalPrice());
-        newOrder.setPaymentId(basket.getPaymentId());
+        orderEntity.setUserId(basket.getUserId());
+        orderEntity.setBasketId(basket.getBasketId());
+        orderEntity.setOrderTotalPrice(basket.getTotalPrice());
+        orderEntity.setPaymentId(basket.getPaymentId());
+        orderEntity.setReservationId(basket.getReservationId());
 
-        if (basket.getReservationId() != null) {
-            newOrder.setReservationId(basket.getReservationId());
-        }
+        orderEntity.setItems(mapItemsToEntities(basket.getBasketItems(), orderEntity));
 
-        newOrder.setItems(mapItems(basket.getBasketItems()));
-
-        return newOrder;
+        return orderEntity;
     }
 
     /**
-     * Converts a persistent {@link OrderEntity} to an API {@link Order} object.
+     * Converts an OrderEntity to the API Order model.
      *
-     * @param entity The entity from the database.
-     * @return The Data Transfer Object for the API.
+     * @param orderEntity The persistent entity.
+     * @return The API model.
      */
-    public Order toOrder(final OrderEntity entity) {
-        if (entity == null) {
+    public Order toOrder(final OrderEntity orderEntity) {
+        if (orderEntity == null) {
             return null;
         }
         Order order = new Order();
-        order.setOrderId(entity.getOrderId());
-        order.setOrderTotalPrice(entity.getOrderTotalPrice());
-        order.setUserId(entity.getUserId());
+        order.setOrderId(orderEntity.getOrderId());
+        order.setOrderTotalPrice(orderEntity.getOrderTotalPrice());
+        order.setUserId(orderEntity.getUserId());
 
-        if (entity.getItems() != null) {
-            List<OrderItem> orderItems = entity.getItems().stream()
+        if (orderEntity.getItems() != null) {
+            List<OrderItem> items = orderEntity.getItems().stream()
                     .map(this::toOrderItem)
                     .collect(Collectors.toList());
-            order.setItems(orderItems);
+            order.setItems(items);
         }
         return order;
     }
 
-    private OrderItem toOrderItem(final OrderItemEntity entityItem) {
-        OrderItem item = new OrderItem();
-        item.setProductId(entityItem.getProductId());
-        item.setProductName(entityItem.getProductName());
-        item.setQuantity(entityItem.getQuantity());
-        item.setPricePerItem(entityItem.getPricePerItem());
-        item.setLongDescription(entityItem.getLongDescription());
-        item.setShortDescription(entityItem.getShortDescription());
-        item.setProductType(entityItem.getProductType());
-        return item;
+    private OrderItem toOrderItem(final OrderItemEntity itemEntity) {
+        OrderItem orderItem = new OrderItem();
+        orderItem.setProductId(itemEntity.getProductId());
+        orderItem.setProductName(itemEntity.getProductName());
+        orderItem.setQuantity(itemEntity.getQuantity());
+        orderItem.setPricePerItem(itemEntity.getPricePerItem());
+        orderItem.setShortDescription(itemEntity.getShortDescription());
+        orderItem.setLongDescription(itemEntity.getLongDescription());
+        orderItem.setProductType(itemEntity.getProductType());
+        return orderItem;
     }
 
-    private List<OrderItemEntity> mapItems(final List<BasketItem> basketItems) {
-        List<OrderItemEntity> items = new ArrayList<>();
+    private List<OrderItemEntity> mapItemsToEntities(final List<BasketItem> basketItems, final OrderEntity order) {
+        List<OrderItemEntity> entities = new ArrayList<>();
         if (basketItems == null) {
-            return items;
+            return entities;
         }
 
         for (BasketItem basketItem : basketItems) {
-            Product p = basketItem.getProduct();
-            if (p == null) {
+            Product product = basketItem.getProduct();
+            if (product == null) {
                 continue;
             }
 
-            OrderItemEntity item = new OrderItemEntity();
-            item.setProductId(p.getProductId());
-            item.setProductName(p.getName());
-            item.setPricePerItem(p.getPrice() != null ? p.getPrice() : 0.0);
-            item.setProductType(p.getProductType());
-            item.setShortDescription(p.getShortDesc());
-            item.setLongDescription(p.getDescription());
-            item.setQuantity(basketItem.getAmount());
+            OrderItemEntity itemEntity = new OrderItemEntity();
+            itemEntity.setOrder(order);
+            itemEntity.setProductId(product.getProductId());
+            itemEntity.setProductName(product.getName());
+            itemEntity.setPricePerItem(product.getPrice() != null ? product.getPrice() : 0.0);
+            itemEntity.setQuantity(basketItem.getAmount());
+            itemEntity.setShortDescription(product.getShortDesc());
+            itemEntity.setLongDescription(product.getDescription());
+            itemEntity.setProductType(product.getProductType());
 
-            items.add(item);
+            entities.add(itemEntity);
         }
-        return items;
+        return entities;
     }
 }

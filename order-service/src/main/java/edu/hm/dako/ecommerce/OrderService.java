@@ -1,26 +1,28 @@
 package edu.hm.dako.ecommerce;
 
+import edu.hm.dako.ApiClient;
 import edu.hm.dako.OrderServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.model.*;
+import edu.hm.dako.product.ProductServiceApi;
+import edu.hm.dako.payment.PaymentServiceApi;
+import edu.hm.dako.payment.model.Transaction;
+import edu.hm.dako.product.model.Reservation;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
-import java.util.*;
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-// import edu.hm.dako.product.ProductServiceApi;
-// import edu.hm.dako.payment.PaymentServiceApi;
-
 /**
- * Service implementation for managing orders.
- * Handles creation with idempotency checks and distributed transaction compensation.
+ * Service implementation for managing e-commerce orders.
  */
 @ApplicationScoped
 @Transactional
@@ -28,140 +30,107 @@ public class OrderService implements OrderServiceApi {
     private static final Logger LOGGER = Logger.getLogger(OrderService.class.getName());
 
     @Inject
-    private DBService dbService;
+    DBService dbService;
 
     @Inject
-    private SecurityIdentity identity;
+    SecurityIdentity identity;
 
     @Inject
-    private JsonWebToken jwt;
+    JsonWebToken jwt;
 
     @Inject
-    private OrderMapper orderMapper;
+    OrderMapper orderMapper;
 
     @Inject
-    private KeycloakOidcClient keycloakOidcClient;
+    KeycloakOidcClient keycloakOidcClient;
 
-    // @Inject
-    // private ProductServiceApi productServiceApi;
-
-    // @Inject
-    // private PaymentServiceApi paymentServiceApi;
-
-    private UUID getCurrentUserId() {
-        if (jwt == null || jwt.getSubject() == null) {
-            return UUID.randomUUID();
+    /**
+     * Handles the creation of a new order from a validated basket.
+     * Performs distributed transaction steps: confirm stock and link payment.
+     *
+     * @param basket The shopping basket from the checkout service.
+     */
+    public void handleNewOrder(final Basket basket) {
+        if (dbService.existsByBasketId(basket.getBasketId())) {
+            LOGGER.info("Order for basket " + basket.getBasketId() + " already exists. Skipping.");
+            return;
         }
+
         try {
-            return UUID.fromString(jwt.getSubject());
-        } catch (IllegalArgumentException e) {
-            LOGGER.warning("JWT Subject could not be parsed to UUID: " + jwt.getSubject());
-            return UUID.randomUUID();
+            OrderEntity orderEntity = orderMapper.toEntity(basket);
+            String token = "Bearer " + keycloakOidcClient.createToken("order-service", "orderservice");
+
+            Reservation updateStatus = new Reservation();
+            updateStatus.setStatus("CONFIRMED");
+
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Authorization", token);
+
+            getProductServiceApi(token).confirmReservation(
+                    basket.getReservationId(),
+                    updateStatus,
+                    headers
+            );
+            Transaction updateRequest = new Transaction();
+            updateRequest.setOrderId(orderEntity.getOrderId());
+            getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
+
+            dbService.createOrder(orderEntity);
+            LOGGER.info("Successfully created order with business ID: " + orderEntity.getOrderId());
+
+        } catch (IOException e) {
+            LOGGER.severe("Authentication with Keycloak failed: " + e.getMessage());
+        } catch (Exception e) {
+            LOGGER.severe("Failed to process order for basket " + basket.getBasketId() + ": " + e.getMessage());
+            throw new RuntimeException(e);
         }
     }
 
-    private void verifyThatUserIsLoggedIn() {
-        if (identity == null || identity.isAnonymous()) {
-            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED,
-                    "Authentication required", "Unauthorized");
-        }
-    }
+    @Override
+    public void cancelOrder(UUID orderId, String authorizationHeaderValue) {
+        verifyUserIdentity();
+        OrderEntity entity = dbService.findOrderByOrderId(orderId);
 
-    private boolean verifyThatUserIsInRole(final String roleName) {
-        return identity != null && !identity.isAnonymous() && identity.hasRole(roleName);
+        if (entity == null) {
+            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND, "Order not found", "Not Found");
+            return;
+        }
+
+        dbService.deleteOrder(entity);
     }
 
     @Override
     public GetOrders200Response getOrders(final String authorizationHeaderValue) {
-        verifyThatUserIsLoggedIn();
+        verifyUserIdentity();
+        UUID userId = UUID.fromString(jwt.getSubject());
 
-        UUID userId = getCurrentUserId();
         List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
-
-        List<Order> apiOrders = entities.stream()
+        List<Order> orders = entities.stream()
                 .map(orderMapper::toOrder)
                 .collect(Collectors.toList());
 
         GetOrders200Response response = new GetOrders200Response();
-        response.setOrders(apiOrders);
+        response.setOrders(orders);
         return response;
     }
 
-    @Override
-    public void cancelOrder(final String orderIdString, final String authorizationHeaderValue) {
-        verifyThatUserIsLoggedIn();
-
-        UUID orderId;
-        try {
-            orderId = UUID.fromString(orderIdString);
-        } catch (IllegalArgumentException e) {
-            ErrorFactory.createAndThrow(Response.Status.BAD_REQUEST,
-                    "Invalid Order ID format.", "Bad Request");
-            return;
-        }
-
-        OrderEntity entity = dbService.findOrderByOrderId(orderId);
-        if (entity == null) {
-            ErrorFactory.createAndThrow(Response.Status.NOT_FOUND,
-                    "Order not found.", "Not Found");
-            return;
-        }
-
-        boolean isOwner = getCurrentUserId().equals(entity.getUserId());
-        boolean isAdmin = verifyThatUserIsInRole("webshopadmin");
-
-        if (!isOwner && !isAdmin) {
-            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN,
-                    "Permission denied.", "Forbidden");
-        }
-
-        try {
-            // productServiceApi.cancelReservations(entity.getReservationIds(), authorizationHeaderValue);
-            // paymentServiceApi.cancelPayment(entity.getPaymentId(), authorizationHeaderValue);
-
-            dbService.deleteOrder(entity);
-
-        } catch (PersistenceException e) {
-            LOGGER.severe("Database error deleting order: " + e.getMessage());
-            ErrorFactory.createAndThrow(Response.Status.INTERNAL_SERVER_ERROR,
-                    "Database Error", "Internal Server Error");
+    private void verifyUserIdentity() {
+        if (identity == null || identity.isAnonymous()) {
+            ErrorFactory.createAndThrow(Response.Status.UNAUTHORIZED, "Unauthorized", "Unauthorized");
         }
     }
 
-    /**
-     * Processes a new order from a shopping basket (Called by Kafka Consumer).
-     *
-     * @param basket The shopping basket containing items to order.
-     */
-    public void handleNewOrder(final Basket basket) {
-        if (dbService.existsByBasketId(basket.getBasketId())) {
-            LOGGER.warning("Order for Basket ID " + basket.getBasketId() + " already exists. Skipping duplicate message.");
-            return;
-        }
+    private ProductServiceApi getProductServiceApi(final String token) {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8082");
+        apiClient.addDefaultHeader("Authorization", token);
+        return new ProductServiceApi(apiClient);
+    }
 
-        UUID localOrderId = UUID.randomUUID();
-
-        try {
-            OrderEntity newOrder = orderMapper.toEntity(basket, localOrderId);
-
-//             String token = "Bearer " + keycloakOidcClient.createToken("admin", "admin");
-//             productServiceApi.confirmReservations(basket.getReservationId(), token);
-//             paymentServiceApi.updatePaymentWithOrderId(basket.getPaymentId(), localOrderId, token);
-
-            dbService.createOrder(newOrder);
-            LOGGER.info("Order created successfully: " + localOrderId);
-
-        } catch (PersistenceException e) {
-            LOGGER.severe("Database failed to create order. Initiating Rollback logic...");
-
-            // try {
-            //    productServiceApi.cancelReservations(basket.getReservationId(), token);
-            //    paymentServiceApi.cancelPayment(basket.getPaymentId(), token);
-            // } catch (Exception rollbackEx) {
-            //    LOGGER.severe("CRITICAL: Rollback failed! Manual intervention required.");
-            // }
-
-            throw e;
-        }
+    private PaymentServiceApi getPaymentServiceApi(final String token) {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8081");
+        apiClient.addDefaultHeader("Authorization", token);
+        return new PaymentServiceApi(apiClient);
     }
 }

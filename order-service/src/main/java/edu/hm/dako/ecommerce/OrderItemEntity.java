@@ -28,7 +28,7 @@ public class OrderItemEntity {
     private String productType;
 
     @ManyToOne
-    @JoinColumn(name = "order_ref_id")
+    @JoinColumn(name = "order_id", nullable = false)
     private OrderEntity order;
 
     public void setOrder(final OrderEntity order) {

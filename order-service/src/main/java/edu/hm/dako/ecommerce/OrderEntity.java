@@ -16,40 +16,28 @@ public class OrderEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
-
-    @Column(nullable = false, unique = true)
+    @Column(name = "order_id")
     private UUID orderId;
 
-    @Column(nullable = false)
+    @Column(name = "user_id", nullable = false)
     private UUID userId;
+
+    @Column(name = "basket_id", nullable = false, unique = true)
+    private UUID basketId;
 
     private double orderTotalPrice;
     private UUID paymentId;
-
-    @Column(nullable = false, unique = true)
-    private UUID basketId;
-
-    @Column(name = "reservation_id")
     private UUID reservationId;
 
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
-
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(final UUID id) {
-        this.id = id;
-    }
 
     public UUID getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(final UUID orderID) {
-        this.orderId = orderID;
+    public void setOrderId(final UUID orderId) {
+        this.orderId = orderId;
     }
 
     public UUID getUserId() {
@@ -88,8 +76,8 @@ public class OrderEntity {
         return reservationId;
     }
 
-    public void setReservationId(final UUID reservationIds) {
-        this.reservationId = reservationIds;
+    public void setReservationId(final UUID reservationId) {
+        this.reservationId = reservationId;
     }
 
     public List<OrderItemEntity> getItems() {
