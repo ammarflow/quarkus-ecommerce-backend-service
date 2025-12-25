@@ -28,6 +28,8 @@ in the following code locations:
 
     edu.hm.dako.ecommerce.persistence.DBService (service that interacts with the database)
     edu.hm.dako.ecommerce.persistence.BasketEntity (data that is being stored in the database)
+    persistence.DBService (service that interacts with the database)
+    edu.hm.dako.ecommerce.BasketEntity (data that is being stored in the database)
     edu.hm.dako.ecommerce.OrderService.handlePersistenceIfRequired (example on how to use the TestEntity and DBService)
 
 
