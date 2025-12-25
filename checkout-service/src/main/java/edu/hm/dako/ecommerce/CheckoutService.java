@@ -8,7 +8,10 @@ import edu.hm.dako.ecommerce.messaging.KafkaService;
 import edu.hm.dako.ecommerce.persistence.BasketEntity;
 import edu.hm.dako.ecommerce.persistence.BasketMapper;
 import edu.hm.dako.ecommerce.persistence.DBService;
-import edu.hm.dako.model.*;
+import edu.hm.dako.model.Basket;
+import edu.hm.dako.model.BasketEvent;
+import edu.hm.dako.model.BasketItem;
+import edu.hm.dako.model.Problem;
 import edu.hm.dako.payment.PaymentServiceApi;
 import edu.hm.dako.payment.model.Transaction;
 import edu.hm.dako.product.ProductServiceApi;
@@ -29,17 +32,6 @@ import java.util.logging.Logger;
 
 /**
  * Implements the REST endpoints defined in checkout-openapi.yaml.
- *
- * <p>
- * Responsibilities:
- * <ul>
- *   <li>Validate incoming baskets and JWT tokens</li>
- *   <li>Call Product Service to reserve stock</li>
- *   <li>Call Payment Service to create a transaction</li>
- *   <li>Persist the basket including a price snapshot</li>
- *   <li>Publish a basket-created event for the Order Service</li>
- * </ul>
- * </p>
  */
 @ApplicationScoped
 public class CheckoutService implements CheckoutServiceApi {
@@ -66,86 +58,107 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Creates and persists a new basket for the authenticated user.
      *
-     * <p>Phase 3 flow:</p>
-     * <ol>
-     *   <li>Validate JWT and basket payload</li>
-     *   <li>Derive user_id from JWT</li>
-     *   <li>Reserve products via Product Service</li>
-     *   <li>Map Basket + Reservation to BasketEntity (including price snapshot)</li>
-     *   <li>Create payment transaction via Payment Service using total_price</li>
-     *   <li>Persist basket including reservation_id and payment_id</li>
-     *   <li>Emit a BASKET_CREATED event</li>
-     * </ol>
-     *
-     * @param basket                   incoming basket from the request
+     * @param basket                   incoming Basket from request
      * @param authorizationHeaderValue Authorization header (Bearer token)
-     * @return the stored basket as API model
+     * @return stored basket including reservation_id and payment_id
      */
     @Override
     @Transactional
     public Basket initializeBasket(final Basket basket,
                                    final String authorizationHeaderValue) {
 
-        // 1) Security + Payload prüfen
         validateToken(authorizationHeaderValue);
         validateBasket(basket);
 
-        // 2) userId aus JWT holen
         final UUID userId = getUserId();
 
-        // 3) Product-Service Client bauen
-        final ProductServiceApi productServiceApi =
-                getProductServiceApi(authorizationHeaderValue);
-
-        // 4) Reservation beim Product-Service anlegen
+        // 1) Reserve stock and receive snapshot data (name/price/...)
         final Reservation reservation;
         try {
-            reservation = createReservation(basket, productServiceApi);
+            reservation = createReservation(basket, getProductServiceApi(authorizationHeaderValue));
         } catch (ApiException e) {
-            throwProblem(
-                    Response.Status.CONFLICT,
+            logUpstreamError("ProductService.reserveProducts", e);
+            throwProblem(mapUpstreamToCheckoutStatus(e),
                     "Product reservation failed",
-                    "Could not reserve product stock: " + e.getMessage()
-            );
-            return null; // wird durch throwProblem ohnehin nie erreicht
+                    "Could not reserve product stock: " + safeBody(e));
+            return null;
         }
 
-        // 5) BasketEntity aus Basket + Reservation bauen (paymentId noch null)
-        BasketEntity basketEntity =
-                basketMapper.toBasketEntity(basket, userId, reservation, null);
+        if (reservation == null || reservation.getReservationId() == null) {
+            throwProblem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid reservation response",
+                    "Product Service did not return a reservation_id");
+            return null;
+        }
 
-        // 6) Payment-Service Client + Transaction anlegen
-        final double totalAmount = basketEntity.getTotalPrice();
-        final PaymentServiceApi paymentServiceApi =
-                getPaymentServiceApi(authorizationHeaderValue);
+        // 2) Validate snapshot completeness (prevents mapper NPE with primitive doubles)
+        try {
+            basketMapper.assertReservationSnapshotComplete(basket, reservation);
+        } catch (IllegalStateException ex) {
+            throwProblem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid reservation snapshot",
+                    ex.getMessage());
+            return null;
+        }
+
+        // 3) Calculate total amount and pay
+        final double totalAmount;
+        try {
+            totalAmount = basketMapper.calculateTotalAmountFromReservation(basket, reservation);
+        } catch (IllegalStateException ex) {
+            throwProblem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Pricing data missing",
+                    ex.getMessage());
+            return null;
+        }
+
+        if (totalAmount <= 0) {
+            throwProblem(Response.Status.CONFLICT,
+                    "Invalid total",
+                    "Total amount must be > 0");
+            return null;
+        }
 
         final Transaction transaction;
         try {
             Transaction txRequest = new Transaction();
+            txRequest.setUserId(userId);
             txRequest.setAmount(totalAmount);
-            transaction = paymentServiceApi.createTransaction(txRequest);
+            transaction = getPaymentServiceApi(authorizationHeaderValue).createTransaction(txRequest);
         } catch (ApiException e) {
-            LOGGER.log(Level.SEVERE,
-                    "PaymentService createTransaction failed. Code=" + e.getCode()
-                            + ", body=" + e.getResponseBody(), e);
-
-            throwProblem(
-                    Response.Status.SERVICE_UNAVAILABLE,
+            logUpstreamError("PaymentService.createTransaction", e);
+            throwProblem(mapUpstreamToCheckoutStatus(e),
                     "Payment failed",
-                    "Could not create payment transaction: " + e.getResponseBody()
-            );
+                    "Payment was rejected: " + safeBody(e));
             return null;
         }
 
-        // 7) payment_id ins Entity schreiben
-        basketEntity.setPaymentId(transaction.getTransactionId());
+        if (transaction == null || transaction.getTransactionId() == null) {
+            throwProblem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid payment response",
+                    "Payment Service did not return a transaction_id");
+            return null;
+        }
 
-        // 8) Basket speichern
-        dbService.createBasket(basketEntity);
+        // 4) Persist basket (IDs are set here in the service, as requested)
+        final BasketEntity entity;
+        try {
+            entity = basketMapper.toBasketEntity(basket, userId, reservation);
+            entity.setReservationId(reservation.getReservationId());
+            entity.setPaymentId(transaction.getTransactionId());
+            entity.setTotalPrice(totalAmount);
+            dbService.createBasket(entity);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.SEVERE, "Persisting basket failed", ex);
+            throwProblem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Persistence failed",
+                    "Could not store basket");
+            return null;
+        }
 
-        // 9) Für Response und Kafka zurück in API-Model mappen
-        Basket result = basketMapper.toBasket(basketEntity);
-        sendMessage(result);
+        // 5) Respond + best-effort Kafka event
+        final Basket result = basketMapper.toBasket(entity);
+        sendMessageBestEffort(result);
 
         return result;
     }
@@ -153,15 +166,9 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Retrieves a basket for the Order Service.
      *
-     * <p>
-     * Only callers with the {@code order-service} role are allowed to access
-     * stored baskets. The basket contains a price snapshot that was frozen at
-     * checkout time.
-     * </p>
-     *
-     * @param basketId                 ID of the requested basket
+     * @param basketId                 basket id
      * @param authorizationHeaderValue Authorization header (Bearer token)
-     * @return the stored basket as API model
+     * @return stored basket
      */
     @Override
     @Transactional(Transactional.TxType.SUPPORTS)
@@ -170,177 +177,104 @@ public class CheckoutService implements CheckoutServiceApi {
         validateToken(authorizationHeaderValue);
 
         if (!verifyOrderServiceRole()) {
-            throwProblem(
-                    Response.Status.FORBIDDEN,
+            throwProblem(Response.Status.FORBIDDEN,
                     "Forbidden",
-                    "Only the Order Service is allowed to access baskets"
-            );
+                    "Only the Order Service is allowed to access baskets");
         }
 
         BasketEntity basketEntity = dbService.getBasket(basketId);
         if (basketEntity == null) {
-            throwProblem(
-                    Response.Status.NOT_FOUND,
+            throwProblem(Response.Status.NOT_FOUND,
                     "Not Found",
-                    "Basket not found for ID: " + basketId
-            );
+                    "Basket not found for ID: " + basketId);
         }
 
         return basketMapper.toBasket(basketEntity);
     }
 
     /**
-     * Validates the Authorization header and ensures that an authenticated identity is present.
+     * Validates the Authorization header and authenticated identity.
      *
-     * @param authorizationHeaderValue header of the incoming request
+     * @param authorizationHeaderValue Authorization header
      */
     private void validateToken(final String authorizationHeaderValue) {
 
         if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
-            LOGGER.warning("validateToken: Missing or blank Authorization header");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
-                    "Missing Authorization header");
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Missing Authorization header");
             return;
         }
 
         if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
-            LOGGER.warning("validateToken: Authorization header does not start with 'Bearer '");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
-                    "Authorization header must start with 'Bearer '");
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Authorization header must start with 'Bearer '");
             return;
         }
 
-        final String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
+        String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
         if (token.isEmpty()) {
-            LOGGER.warning("validateToken: Bearer token is empty");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
-                    "Bearer token is empty");
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
             return;
         }
 
         if (!verifyThatUserIsLoggedIn()) {
-            LOGGER.warning("validateToken: SecurityIdentity is anonymous or has no principal – token invalid or expired");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
-                    "Invalid or expired token");
+            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
         }
     }
 
     /**
-     * Validates the structure of an incoming basket payload.
-     *
-     * <p>
-     * The client must provide at least one basket_item, each with a product
-     * containing a product_id and a positive amount. All other product fields
-     * (name, price, ...) are read-only and will be filled later from the
-     * Product Service reservation.
-     * </p>
+     * Validates structure of an incoming basket payload.
      *
      * @param basket basket to validate
      */
     private void validateBasket(final Basket basket) {
 
         if (basket == null) {
-            throwProblem(
-                    Response.Status.BAD_REQUEST,
-                    "Invalid basket",
-                    "Basket payload must not be null"
-            );
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "Basket payload must not be null");
             return;
         }
 
-        final List<BasketItem> basketItems = basket.getBasketItems();
-        if (basketItems == null || basketItems.isEmpty()) {
-            throwProblem(
-                    Response.Status.BAD_REQUEST,
-                    "Invalid basket",
-                    "basket_items must not be empty"
-            );
+        final List<BasketItem> items = basket.getBasketItems();
+        if (items == null || items.isEmpty()) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "basket_items must not be empty");
             return;
         }
 
-        for (BasketItem basketItem : basketItems) {
-            if (basketItem == null) {
-                throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "basket_items must not contain null entries"
-                );
+        for (BasketItem item : items) {
+            if (item == null) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "basket_items must not contain null entries");
                 return;
             }
-
-            final Product product = basketItem.getProduct();
-            if (product == null || product.getProductId() == null) {
-                throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "Each basket_item must contain a product with product_id"
-                );
+            if (item.getAmount() == null || item.getAmount() <= 0) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "amount must be >= 1");
                 return;
             }
-
-            if (basketItem.getAmount() <= 0) {
-                throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "basket_item amount must be greater than 0"
-                );
+            if (item.getProduct() == null || item.getProduct().getProductId() == null) {
+                throwProblem(Response.Status.BAD_REQUEST, "Invalid basket", "product.product_id must be set");
                 return;
             }
         }
     }
 
     /**
-     * Builds a Reservation from the incoming Basket and calls the Product Service
-     * to reserve stock and enrich the items with product details.
+     * Builds a reservation request and calls Product Service.
      *
      * @param basket            incoming basket
-     * @param productServiceApi client for the Product Service
-     * @return created Reservation as returned by the Product Service
-     * @throws ApiException if the Product Service call fails
+     * @param productServiceApi configured product client
+     * @return reservation response
+     * @throws ApiException on upstream errors
      */
-    private Reservation createReservation(
-            final Basket basket,
-            final ProductServiceApi productServiceApi) throws ApiException {
+    private Reservation createReservation(final Basket basket,
+                                          final ProductServiceApi productServiceApi) throws ApiException {
 
         Reservation reservation = new Reservation();
 
-        if (basket.getBasketItems() != null) {
-            for (BasketItem item : basket.getBasketItems()) {
-                ReservationItem resItem = new ReservationItem();
-                resItem.setProductId(item.getProduct().getProductId());
-                resItem.setQuantity(item.getAmount());
-                reservation.addItemsItem(resItem);
-            }
+        for (BasketItem item : basket.getBasketItems()) {
+            ReservationItem ri = new ReservationItem();
+            ri.setProductId(item.getProduct().getProductId());
+            ri.setQuantity(item.getAmount());
+            reservation.addItemsItem(ri);
         }
 
         return productServiceApi.reserveProducts(reservation);
-    }
-
-    /**
-     * Creates a Problem response and throws it as a WebApplicationException.
-     *
-     * <p>
-     * The method builds a Problem object including status, title and detail
-     * information and embeds it into the HTTP response. It always stops
-     * request processing by throwing the exception.
-     * </p>
-     *
-     * @param status the HTTP status code to return
-     * @param title  short summary describing the error condition
-     * @param detail detailed explanation intended for the client
-     * @throws WebApplicationException always thrown with the Problem payload
-     */
-    private void throwProblem(final Response.Status status, final String title, final String detail) {
-        Problem problem = new Problem();
-        problem.setStatus(status.getStatusCode());
-        problem.setTitle(title);
-        problem.setDetail(detail);
-        problem.setInstance("http://localhost:8083/");
-
-        throw new WebApplicationException(
-                detail,
-                Response.status(status).entity(problem).build()
-        );
     }
 
     private boolean verifyThatUserIsLoggedIn() {
@@ -357,28 +291,23 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Extracts the user ID from the JWT subject.
      *
-     * @return the authenticated user's UUID
+     * @return authenticated user UUID
      */
     private UUID getUserId() {
         try {
             return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException e) {
-            throwProblem(
-                    Response.Status.UNAUTHORIZED,
-                    "Invalid Token",
-                    "Token subject is not a valid UUID"
-            );
-            // unreachable
+            throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is not a valid UUID");
             return null;
         }
     }
 
     /**
-     * Publishes a basket creation event to Kafka.
+     * Publishes a basket-created event.
      *
-     * @param basket the created basket
+     * @param basket created basket
      */
-    private void sendMessage(final Basket basket) {
+    private void sendMessageBestEffort(final Basket basket) {
         try {
             BasketEvent event = new BasketEvent();
             event.setBasketId(basket.getBasketId());
@@ -386,17 +315,64 @@ public class CheckoutService implements CheckoutServiceApi {
 
             kafkaService.publishEvent(event);
             LOGGER.info("BasketEvent published for basketId=" + basket.getBasketId());
-
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Could not publish basket event", e);
         }
     }
 
     /**
-     * Creates a PaymentServiceApi client with Authorization header and base path.
+     * Creates a Problem response and throws it.
      *
-     * @param authorizationHeaderValue incoming Authorization header
-     * @return configured PaymentServiceApi client
+     * @param status http status
+     * @param title  title of problem
+     * @param detail detail message
+     */
+    private void throwProblem(final Response.Status status,
+                              final String title,
+                              final String detail) {
+
+        Problem problem = new Problem();
+        problem.setStatus(status.getStatusCode());
+        problem.setTitle(title);
+        problem.setDetail(detail);
+        problem.setInstance("http://localhost:8083/");
+
+        throw new WebApplicationException(detail,
+                Response.status(status)
+                        .entity(problem)
+                        .type("application/problem+json")
+                        .build());
+    }
+
+    private Response.Status mapUpstreamToCheckoutStatus(final ApiException e) {
+        if (e == null) {
+            return Response.Status.SERVICE_UNAVAILABLE;
+        }
+        if (e.getCode() == 401) {
+            return Response.Status.UNAUTHORIZED;
+        }
+        if (e.getCode() >= 500 || e.getCode() == 0) {
+            return Response.Status.SERVICE_UNAVAILABLE;
+        }
+        // Any other upstream 4xx is treated as business conflict for checkout
+        return Response.Status.CONFLICT;
+    }
+
+    private void logUpstreamError(final String operation, final ApiException e) {
+        LOGGER.log(Level.SEVERE,
+                operation + " failed: code=" + e.getCode() + ", body=" + safeBody(e),
+                e);
+    }
+
+    private String safeBody(final ApiException e) {
+        return e.getResponseBody() != null ? e.getResponseBody() : e.getMessage();
+    }
+
+    /**
+     * Creates a PaymentServiceApi client.
+     *
+     * @param authorizationHeaderValue Authorization header
+     * @return payment client
      */
     private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
         String paymentServiceBasePath = "http://localhost:8081/";
@@ -405,10 +381,10 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Creates a ProductServiceApi client with Authorization header and base path.
+     * Creates a ProductServiceApi client.
      *
-     * @param authorizationHeaderValue incoming Authorization header
-     * @return configured ProductServiceApi client
+     * @param authorizationHeaderValue Authorization header
+     * @return product client
      */
     private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
         String productServiceBasePath = "http://localhost:8082/";
@@ -417,13 +393,14 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Helper to configure a shared ApiClient instance with base path and Authorization header.
+     * Configures an ApiClient with base path and Authorization header.
      *
      * @param basePath                 service base URL
-     * @param authorizationHeaderValue incoming Authorization header
+     * @param authorizationHeaderValue Authorization header
      * @return configured ApiClient
      */
-    private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
+    private ApiClient getApiClient(final String basePath,
+                                   final String authorizationHeaderValue) {
         ApiClient apiClient = new ApiClient();
         apiClient.addDefaultHeader("Authorization", authorizationHeaderValue);
         apiClient.setBasePath(basePath);

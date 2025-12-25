@@ -3,7 +3,6 @@ package edu.hm.dako.ecommerce.persistence;
 import edu.hm.dako.model.Basket;
 import edu.hm.dako.model.BasketItem;
 import edu.hm.dako.model.Product;
-import edu.hm.dako.payment.model.Transaction;
 import edu.hm.dako.product.model.Reservation;
 import edu.hm.dako.product.model.ReservationItem;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,171 +17,236 @@ import java.util.*;
 public class BasketMapper {
 
     /**
-     * Converts a Basket and its Reservation/Transaction into a BasketEntity.
+     * Converts a Basket plus Reservation into a persistence BasketEntity.
      *
      * <p>
-     * The method combines:
-     * <ul>
-     *   <li>amount and product_id from the incoming Basket</li>
-     *   <li>price and product details from the Product Service Reservation</li>
-     *   <li>payment and reservation identifiers</li>
-     * </ul>
-     * into a persistence-ready BasketEntity.
+     * Snapshot fields (name, price, descriptions, product_type) are taken from the Reservation.
+     * The quantity (amount) always comes from the Basket request.
      * </p>
      *
-     * @param basket      the incoming Basket from the Checkout API
-     * @param userId      the authenticated user's UUID (taken from JWT)
+     * @param basket      incoming Basket from the Checkout API
+     * @param userId      authenticated user's UUID (from JWT)
      * @param reservation Reservation returned by the Product Service
-     * @param transaction Transaction returned by the Payment Service (perhaps null)
-     * @return constructed BasketEntity containing all item snapshots
+     * @return a populated BasketEntity (reservationId/paymentId are NOT set here)
      */
-    public BasketEntity toBasketEntity(
-            final Basket basket,
-            final UUID userId,
-            final Reservation reservation,
-            final Transaction transaction) {
+    public BasketEntity toBasketEntity(final Basket basket,
+                                       final UUID userId,
+                                       final Reservation reservation) {
 
         Objects.requireNonNull(basket, "basket must not be null");
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(reservation, "reservation must not be null");
 
-        final BasketEntity basketEntity = new BasketEntity();
+        BasketEntity basketEntity = new BasketEntity();
         basketEntity.setUserId(userId);
-        basketEntity.setReservationId(reservation.getReservationId());
 
-        if (transaction != null) {
-            basketEntity.setPaymentId(transaction.getTransactionId());
-        }
+        Map<UUID, ReservationItem> reservationIndex = buildReservationIndex(reservation);
 
-        // Index reservation items by product_id for fast lookup
-        final Map<UUID, ReservationItem> reservationIndex =
-                buildReservationIndex(reservation);
-
-        // Map basket items (amount + product_id) to BasketItemEntity
-        final List<BasketItemEntity> basketItemEntities = new ArrayList<>();
-        final List<BasketItem> basketItems = basket.getBasketItems();
+        List<BasketItemEntity> itemEntities = new ArrayList<>();
+        List<BasketItem> basketItems = basket.getBasketItems();
 
         if (basketItems != null) {
             for (BasketItem basketItem : basketItems) {
 
-                // validateBasket im CheckoutService stellt bereits sicher,
-                // dass basketItem, product und product_id nicht null sind.
-                final UUID productId = basketItem.getProduct().getProductId();
-                final ReservationItem resItem = reservationIndex.get(productId);
-
-                final BasketItemEntity itemEntity = new BasketItemEntity();
-                itemEntity.setProductId(productId);
-                itemEntity.setAmount(basketItem.getAmount());
-
-                if (resItem != null) {
-                    itemEntity.setName(resItem.getName());
-
-                    final Double price = resItem.getPrice();
-                    itemEntity.setPrice(price != null ? price : 0.0);
-
-                    itemEntity.setShortDesc(resItem.getShortDescription());
-                    itemEntity.setDescription(resItem.getDescription());
-                    itemEntity.setProductType(resItem.getProductType());
+                if (basketItem == null
+                        || basketItem.getProduct() == null
+                        || basketItem.getProduct().getProductId() == null) {
+                    // validateBasket() im CheckoutService sollte das bereits verhindern
+                    continue;
                 }
 
-                basketItemEntities.add(itemEntity);
+                UUID productId = basketItem.getProduct().getProductId();
+                ReservationItem resItem = reservationIndex.get(productId);
+
+                if (resItem == null) {
+                    throw new IllegalStateException("No ReservationItem found for product_id " + productId);
+                }
+
+                // Snapshot-Felder müssen existieren, sonst kann Persistierung später scheitern
+                if (resItem.getName() == null || resItem.getPrice() == null) {
+                    throw new IllegalStateException("Reservation snapshot missing name/price for product_id " + productId);
+                }
+
+                BasketItemEntity entityItem = new BasketItemEntity();
+                entityItem.setProductId(productId);
+                entityItem.setAmount(basketItem.getAmount());
+
+                entityItem.setName(resItem.getName());
+                entityItem.setPrice(resItem.getPrice());
+                entityItem.setShortDesc(resItem.getShortDescription());
+                entityItem.setDescription(resItem.getDescription());
+                entityItem.setProductType(resItem.getProductType());
+
+                entityItem.setBasket(basketEntity);
+                itemEntities.add(entityItem);
             }
         }
 
-        basketEntity.setBasketItems(basketItemEntities);
-        basketEntity.setTotalPrice(calculateTotalPrice(basketItemEntities));
+        basketEntity.setBasketItems(itemEntities);
+
+        double total = 0.0;
+        for (BasketItemEntity item : itemEntities) {
+            total += item.getAmount() * item.getPrice();
+        }
+        basketEntity.setTotalPrice(total);
 
         return basketEntity;
     }
 
     /**
-     * Converts a persisted BasketEntity into an API Basket model.
+     * Converts a persistence BasketEntity into an API Basket.
      *
-     * @param basketEntity stored BasketEntity from the database
-     * @return Basket with all item and price snapshots
+     * @param basketEntity stored BasketEntity
+     * @return mapped Basket model
      */
     public Basket toBasket(final BasketEntity basketEntity) {
+
         Objects.requireNonNull(basketEntity, "basketEntity must not be null");
 
-        final Basket basket = new Basket();
+        Basket basket = new Basket();
         basket.setBasketId(basketEntity.getBasketId());
         basket.setUserId(basketEntity.getUserId());
-        basket.setReservationId(basketEntity.getReservationId());
-        basket.setPaymentId(basketEntity.getPaymentId());
         basket.setTotalPrice(basketEntity.getTotalPrice());
+        basket.setPaymentId(basketEntity.getPaymentId());
+        basket.setReservationId(basketEntity.getReservationId());
+        basket.setBasketItems(toBasketItems(basketEntity.getBasketItems()));
 
-        final List<BasketItemEntity> itemEntities = basketEntity.getBasketItems();
-        final List<BasketItem> basketItems = new ArrayList<>();
-
-        if (itemEntities != null) {
-            for (BasketItemEntity itemEntity : itemEntities) {
-                basketItems.add(toBasketItem(itemEntity));
-            }
-        }
-
-        basket.setBasketItems(basketItems);
         return basket;
     }
 
     /**
-     * Builds an index of ReservationItem by product identifier.
+     * Calculates the total amount based on Basket + Reservation snapshot prices.
      *
-     * <p>
-     * This is used to enrich BasketItemEntity instances with price and
-     * product information from the Product Service reservation.
-     * </p>
-     *
+     * @param basket      incoming Basket from the client
      * @param reservation Reservation returned by the Product Service
-     * @return Map from productId to ReservationItem
+     * @return sum of amount * price over all items
      */
-    private Map<UUID, ReservationItem> buildReservationIndex(final Reservation reservation) {
-        final Map<UUID, ReservationItem> reservationIndex = new HashMap<>();
+    public double calculateTotalAmountFromReservation(final Basket basket,
+                                                      final Reservation reservation) {
 
-        for (ReservationItem resItem : reservation.getItems()) {
-            reservationIndex.put(resItem.getProductId(), resItem);
+        Objects.requireNonNull(basket, "basket must not be null");
+        Objects.requireNonNull(reservation, "reservation must not be null");
+
+        Map<UUID, ReservationItem> reservationIndex = buildReservationIndex(reservation);
+
+        double total = 0.0;
+        for (BasketItem basketItem : safeItems(basket)) {
+
+            UUID productId = basketItem.getProduct().getProductId();
+            ReservationItem resItem = reservationIndex.get(productId);
+
+            if (resItem == null) {
+                throw new IllegalStateException("Missing reservation item for product_id " + productId);
+            }
+            if (resItem.getPrice() == null) {
+                throw new IllegalStateException("Missing price snapshot for product_id " + productId);
+            }
+
+            total += basketItem.getAmount() * resItem.getPrice();
         }
 
-        return reservationIndex;
+        return total;
     }
 
     /**
-     * Converts a single BasketItemEntity into a BasketItem API model.
+     * Ensures Reservation snapshot fields needed for persistence exist.
      *
-     * @param itemEntity stored BasketItemEntity
-     * @return mapped BasketItem with embedded Product snapshot
+     * @param basket      basket request
+     * @param reservation reservation response
      */
-    private BasketItem toBasketItem(final BasketItemEntity itemEntity) {
-        final BasketItem basketItem = new BasketItem();
-        basketItem.setAmount(itemEntity.getAmount());
+    public void assertReservationSnapshotComplete(final Basket basket,
+                                                  final Reservation reservation) {
 
-        final Product product = new Product();
-        product.setProductId(itemEntity.getProductId());
-        product.setName(itemEntity.getName());
-        product.setPrice(itemEntity.getPrice());
-        product.setShortDesc(itemEntity.getShortDesc());
-        product.setDescription(itemEntity.getDescription());
-        product.setProductType(itemEntity.getProductType());
+        Objects.requireNonNull(basket, "basket must not be null");
+        Objects.requireNonNull(reservation, "reservation must not be null");
+
+        Map<UUID, ReservationItem> reservationIndex = buildReservationIndex(reservation);
+
+        for (BasketItem basketItem : safeItems(basket)) {
+            UUID productId = basketItem.getProduct().getProductId();
+            ReservationItem resItem = reservationIndex.get(productId);
+
+            if (resItem == null) {
+                throw new IllegalStateException("Missing reservation item for product_id " + productId);
+            }
+            if (resItem.getName() == null || resItem.getPrice() == null) {
+                throw new IllegalStateException("Missing snapshot name/price for product_id " + productId);
+            }
+        }
+    }
+
+    private List<BasketItem> safeItems(final Basket basket) {
+        List<BasketItem> items = basket.getBasketItems();
+        if (items == null) {
+            return Collections.emptyList();
+        }
+
+        List<BasketItem> cleaned = new ArrayList<>();
+        for (BasketItem item : items) {
+            if (item == null || item.getProduct() == null || item.getProduct().getProductId() == null) {
+                continue;
+            }
+            cleaned.add(item);
+        }
+        return cleaned;
+    }
+
+    private List<BasketItem> toBasketItems(final List<BasketItemEntity> entities) {
+        List<BasketItem> basketItems = new ArrayList<>();
+        if (entities == null) {
+            return basketItems;
+        }
+
+        for (BasketItemEntity entity : entities) {
+            if (entity == null) {
+                continue;
+            }
+            basketItems.add(toBasketItem(entity));
+        }
+        return basketItems;
+    }
+
+    /**
+     * Converts a single BasketItemEntity into a BasketItem.
+     *
+     * @param basketItemEntity stored BasketItemEntity
+     * @return mapped BasketItem with embedded Product
+     */
+    private BasketItem toBasketItem(final BasketItemEntity basketItemEntity) {
+        BasketItem basketItem = new BasketItem();
+        basketItem.setAmount(basketItemEntity.getAmount());
+
+        Product product = new Product();
+        product.setProductId(basketItemEntity.getProductId());
+        product.setName(basketItemEntity.getName());
+        product.setPrice(basketItemEntity.getPrice());
+        product.setShortDesc(basketItemEntity.getShortDesc());
+        product.setDescription(basketItemEntity.getDescription());
+        product.setProductType(basketItemEntity.getProductType());
 
         basketItem.setProduct(product);
         return basketItem;
     }
 
     /**
-     * Calculates the total price snapshot as the sum of
-     * {@code amount * price} for each BasketItemEntity.
+     * Builds an index of ReservationItems by product_id for efficient lookups.
      *
-     * @param basketItemEntities list of BasketItemEntity, may be null or empty
-     * @return total price as double
+     * @param reservation Reservation returned by the Product Service
+     * @return map from product_id to ReservationItem
      */
-    private double calculateTotalPrice(final List<BasketItemEntity> basketItemEntities) {
-        if (basketItemEntities == null || basketItemEntities.isEmpty()) {
-            return 0.0;
+    private Map<UUID, ReservationItem> buildReservationIndex(final Reservation reservation) {
+        Objects.requireNonNull(reservation, "reservation must not be null");
+
+        Map<UUID, ReservationItem> index = new HashMap<>();
+
+        // OpenAPI-generated models typically return a non-null list here.
+        for (ReservationItem item : reservation.getItems()) {
+            if (item == null) {
+                continue;
+            }
+            index.put(item.getProductId(), item);
         }
 
-        double total = 0.0;
-        for (BasketItemEntity itemEntity : basketItemEntities) {
-            total += itemEntity.getAmount() * itemEntity.getPrice();
-        }
-        return total;
+        return index;
     }
 }
