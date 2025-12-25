@@ -98,10 +98,12 @@ public class AggregationService {
             }
             return localProducts;
 
-        } catch (ApiException | RuntimeException e) {
-            LOGGER.log(Level.SEVERE, "Failed to fetch products from ProductService", e);
-
-            throw new WebApplicationException("Product Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Product Service API Error", e);
+            throw new WebApplicationException("Product Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Product Service Unreachable", e);
+            throw new WebApplicationException("Product Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -132,10 +134,12 @@ public class AggregationService {
 
             return productMapper.toLocalProduct(clientProductResult);
 
-        } catch (ApiException | RuntimeException e) {
-            LOGGER.log(Level.SEVERE, "Failed to forward product creation to Product Service", e);
-
-            throw new WebApplicationException("Product Service failed: " + e.getMessage(), e, Response.Status.BAD_REQUEST);
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Product Service API Error during addProduct", e);
+            throw new WebApplicationException("Product Service refused request: " + e.getMessage(), e, Response.Status.BAD_REQUEST);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Product Service Unreachable during addProduct", e);
+            throw new WebApplicationException("Product Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
