@@ -8,7 +8,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
-
+import edu.hm.dako.ApiException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -98,9 +98,10 @@ public class AggregationService {
             }
             return localProducts;
 
-        } catch (Exception e) {
+        } catch (ApiException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Failed to fetch products from ProductService", e);
-            throw new WebApplicationException("Product Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+
+            throw new WebApplicationException("Product Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -131,9 +132,10 @@ public class AggregationService {
 
             return productMapper.toLocalProduct(clientProductResult);
 
-        } catch (Exception e) {
+        } catch (ApiException | RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Failed to forward product creation to Product Service", e);
-            throw new WebApplicationException("Product Service failed: " + e.getMessage(), Response.Status.BAD_REQUEST);
+
+            throw new WebApplicationException("Product Service failed: " + e.getMessage(), e, Response.Status.BAD_REQUEST);
         }
     }
 
