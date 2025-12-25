@@ -70,7 +70,7 @@ public class DBService {
 
         Map<String, Object> properties = new HashMap<>();
 
-        properties.put("javax.persistence.lock.timeout", 7000L);
+        properties.put("javax.persistence.lock.timeout", 5000L);
 
         return em.find(ProductEntity.class, id, LockModeType.PESSIMISTIC_WRITE, properties);
     }

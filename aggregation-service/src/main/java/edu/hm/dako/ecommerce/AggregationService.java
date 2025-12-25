@@ -2,6 +2,8 @@ package edu.hm.dako.ecommerce;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import edu.hm.dako.ApiClient;
+import edu.hm.dako.product.ProductServiceApi;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
@@ -26,6 +28,9 @@ public class AggregationService {
 
     @Inject
     private ObjectMapper objectMapper;
+
+    @Inject
+    private AggregationProductMapper productMapper;
 
     /**
      * Returns the orders of the user identified by the JWT token.
@@ -71,49 +76,65 @@ public class AggregationService {
     }
 
     /**
-     * Returns the products offered by the online shop.
+     * Fetches all available products from the Product Service.
      *
-     * @return - a list of products.
+     * @param authorizationHeaderValue The JWT token (optional for GET, but passed if present).
+     * @return A list of products available in the shop.
      */
     @GET
     @Path("products")
-    public List<Product> getProducts() {
-        // viewing products is possible for the public
-        List<Product> products = new ArrayList<>();
+    public List<Product> getProducts(@HeaderParam("Authorization") final String authorizationHeaderValue) {
+        try {
+            String token = authorizationHeaderValue != null ? authorizationHeaderValue : "";
+            ProductServiceApi api = getProductServiceApi(token);
 
-        products.add(TestDataUtil.generateTestProduct());
-        products.add(TestDataUtil.generateTestProduct());
-        products.add(TestDataUtil.generateTestProduct());
-        Product productWithoutStock = TestDataUtil.generateTestProduct();
-        productWithoutStock.setStock(0);
-        products.add(productWithoutStock);
-        products.add(TestDataUtil.generateTestProduct());
-        products.add(TestDataUtil.generateTestProduct());
+            List<edu.hm.dako.product.model.Product> clientProducts = api.getProducts().getItems();
 
-        return products;
+            List<Product> localProducts = new ArrayList<>();
+            if (clientProducts != null) {
+                for (edu.hm.dako.product.model.Product clientProduct : clientProducts) {
+                    localProducts.add(productMapper.toLocalProduct(clientProduct));
+                }
+            }
+            return localProducts;
+
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "Failed to fetch products from ProductService", e);
+            throw new WebApplicationException("Product Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+        }
     }
 
     /**
-     * Adds a new product to the online shop.
+     * Adds a new product to the online shop. Only accessible by admins.
      *
-     * @param productData              - the product that should be added.
-     * @param authorizationHeaderValue - the JWT token of the user.
-     * @return - the product that has been added.
+     * @param productData              The product data to be added.
+     * @param authorizationHeaderValue The JWT token of the admin user.
+     * @return The created product returned by the Product Service.
      */
     @POST
     @Path("products")
     public Product addProduct(final Product productData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
-        // adding products is only possible for logged-in admin users
-        // TODO validate admin rights
         validateToken(authorizationHeaderValue);
-        try {
-            LOGGER.info("received data about a new product with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to product service: " + objectMapper.writeValueAsString(productData));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall product Data " + productData);
+
+        if (!verifyThatUserIsInRole("webshopadmin")) {
+            LOGGER.warning("User tried to add product without admin rights.");
+            throw new WebApplicationException("Admins only", Response.Status.FORBIDDEN);
         }
-        // TODO return product with generated ID
-        return null;
+
+        try {
+            LOGGER.info("Forwarding addProduct request to Product Service");
+            ProductServiceApi api = getProductServiceApi(authorizationHeaderValue);
+
+            edu.hm.dako.product.model.Product clientProductInput = productMapper.toClientProduct(productData);
+
+            edu.hm.dako.product.model.Product clientProductResult = api.addProduct(clientProductInput);
+
+            return productMapper.toLocalProduct(clientProductResult);
+
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "Failed to forward product creation to Product Service", e);
+            throw new WebApplicationException("Product Service failed: " + e.getMessage(), Response.Status.BAD_REQUEST);
+        }
     }
 
     /**
@@ -176,5 +197,20 @@ public class AggregationService {
 
     private boolean verifyThatUserIsInRole(final String roleName) {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
+    }
+
+    private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
+        String productServiceUrl = "http://localhost:8082";
+        ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
+        return new ProductServiceApi(apiClient);
+    }
+
+    private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
+        ApiClient apiClient = new ApiClient();
+        if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {
+            apiClient.addDefaultHeader("Authorization", authorizationHeaderValue);
+        }
+        apiClient.setBasePath(basePath);
+        return apiClient;
     }
 }
