@@ -39,7 +39,7 @@ public class InitialInventoryLoader {
         }
     }
 
-    private void createProduct(String name, int stock, double price, String type, String shortDesc, String desc) {
+    private void createProduct(final String name, final int stock, final double price, final String type, final String shortDesc, final String desc) {
         ProductEntity productEntity = new ProductEntity();
         productEntity.setId(UUID.randomUUID());
         productEntity.setName(name);
