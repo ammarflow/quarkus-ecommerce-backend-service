@@ -3,12 +3,15 @@ package edu.hm.dako.ecommerce;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiClient;
+import edu.hm.dako.ApiException;
+import edu.hm.dako.checkout.CheckoutServiceApi;
+import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.product.ProductServiceApi;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
-import edu.hm.dako.ApiException;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -22,15 +25,15 @@ import java.util.logging.Logger;
 public class AggregationService {
 
     private static final Logger LOGGER = Logger.getLogger(AggregationService.class.getName());
-
+    private static final String BEARER_PREFIX = "Bearer ";
     @Inject
     private SecurityIdentity identity;
-
     @Inject
     private ObjectMapper objectMapper;
-
     @Inject
     private AggregationProductMapper productMapper;
+    @Inject
+    private AggregationCartMapper cartMapper;
 
     /**
      * Returns the orders of the user identified by the JWT token.
@@ -152,29 +155,54 @@ public class AggregationService {
     @POST
     @Path("checkout")
     public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
-        // adding products is only possible for logged-in users
         validateToken(authorizationHeaderValue);
+
+        final Basket basket = cartMapper.toBasket(cart);
+
         try {
+            CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(authorizationHeaderValue);
+            checkoutServiceApi.initializeBasket(basket);
+
+            String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
+
             LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
+                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart)
+                    + " user=" + userName);
+
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE,
+                    "Checkout service call failed, status=" + e.getCode()
+                            + ", response=" + e.getResponseBody(), e);
+            throw new WebApplicationException("Checkout service error", Response.Status.BAD_GATEWAY);
         } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall cart Data " + cart);
+            LOGGER.log(Level.WARNING, "Could not serialize cart for logging", e);
         }
     }
 
     /**
-     * Validates the token.
+     * Validates the Authorization header and ensures that a logged-in user exists.
      *
-     * @param authorizationHeaderValue - the JWT token that needs to be validated.
+     * @param authorizationHeaderValue the incoming Authorization header (expected: 'Bearer <jwt>')
      */
     private void validateToken(final String authorizationHeaderValue) {
-        if (authorizationHeaderValue == null) {
-            // return HTTP Status Code 401 Unauthorized
-            throw new WebApplicationException(Response.status(401).build());
-        } else {
-            LOGGER.info("Forwarding the authorizationHeader to Authentication Service for Validation");
-            // TODO validate Token with Authentication Service
+
+        if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
+            LOGGER.warning("validateToken: Missing or blank Authorization header");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
         }
+
+        if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
+            LOGGER.warning("validateToken: Authorization header must start with 'Bearer '");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+        }
+
+        if (!verifyThatUserIsLoggedIn()) {
+            LOGGER.warning("validateToken: SecurityIdentity anonymous or missing principal");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+        }
+
+        LOGGER.fine("validateToken: token accepted for user "
+                + (identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>"));
     }
 
     /**
@@ -209,6 +237,12 @@ public class AggregationService {
         String productServiceUrl = "http://localhost:8082";
         ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
         return new ProductServiceApi(apiClient);
+    }
+
+    private CheckoutServiceApi getCheckoutServiceApi(final String authorizationHeaderValue) {
+        String checkoutServiceBasePath = "http://localhost:8083";
+        ApiClient apiClient = getApiClient(checkoutServiceBasePath, authorizationHeaderValue);
+        return new CheckoutServiceApi(apiClient);
     }
 
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
