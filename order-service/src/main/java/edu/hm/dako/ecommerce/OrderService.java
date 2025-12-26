@@ -1,6 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.ApiClient;
+import edu.hm.dako.ApiException;
 import edu.hm.dako.OrderServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.model.*;
@@ -44,6 +45,9 @@ public class OrderService implements OrderServiceApi {
     @Inject
     KeycloakOidcClient keycloakOidcClient;
 
+    @Inject
+    ApiClientsFactory apiClientsFactory;
+
     /**
      * Handles the creation of a new order from a validated basket.
      * Performs distributed transaction steps: confirm stock and link payment.
@@ -56,8 +60,10 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
+        UUID localOrderId = UUID.randomUUID();
+
         try {
-            OrderEntity orderEntity = orderMapper.toEntity(basket);
+            OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
             String token = "Bearer " + keycloakOidcClient.createToken("order-service", "orderservice");
 
             Reservation updateStatus = new Reservation();
@@ -81,8 +87,7 @@ public class OrderService implements OrderServiceApi {
 
         } catch (IOException e) {
             LOGGER.severe("Authentication with Keycloak failed: " + e.getMessage());
-        } catch (Exception e) {
-            LOGGER.severe("Failed to process order for basket " + basket.getBasketId() + ": " + e.getMessage());
+        } catch (ApiException e) {
             throw new RuntimeException(e);
         }
     }
