@@ -127,6 +127,7 @@ public class PaymentService implements PaymentServiceApi {
         }
 
         String targetUserId = transaction.getUserId().toString();
+
         double amount = transaction.getAmount();
 
         UserCreditEntity credit = dbService.getUserCredit(targetUserId);
