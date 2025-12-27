@@ -41,11 +41,9 @@ public class BasketItemEntity {
     private BasketEntity basket;
 
     /**
-     * Creates a new BasketItemEntity instance
-     * with a generated unique identifier.
+     * Default constructor required by JPA.
      */
     public BasketItemEntity() {
-        this.basketItemId = UUID.randomUUID();
     }
 
     public UUID getBasketItemId() {
@@ -115,7 +113,7 @@ public class BasketItemEntity {
     public BasketEntity getBasket() {
         return basket;
     }
-    
+
     public void setBasket(final BasketEntity basket) {
         this.basket = basket;
     }
