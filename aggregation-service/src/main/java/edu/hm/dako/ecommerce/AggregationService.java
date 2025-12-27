@@ -38,6 +38,7 @@ public class AggregationService {
     private AggregationCartMapper cartMapper;
     @Inject
     private AggregationOrderMapper orderMapper;
+
     /**
      * Returns the orders of the user identified by the JWT token.
      *
@@ -180,7 +181,10 @@ public class AggregationService {
      */
     @POST
     @Path("checkout")
-    public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
+    public void checkout(final Cart cart,
+                         @HeaderParam("Authorization") final String authorizationHeaderValue) {
+
+        LOGGER.info("Received checkout call");
         validateToken(authorizationHeaderValue);
 
         final Basket basket = cartMapper.toBasket(cart);

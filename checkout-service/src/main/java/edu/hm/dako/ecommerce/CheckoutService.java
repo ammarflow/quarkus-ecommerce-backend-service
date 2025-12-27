@@ -58,11 +58,14 @@ public class CheckoutService implements CheckoutServiceApi {
     @Override
     @Transactional
     public Basket initializeBasket(final Basket basket, final String authorizationHeaderValue) {
+        LOGGER.info("Received initializeBasket call");
 
         securityValidator.validateToken(authorizationHeaderValue);
         validateBasket(basket);
 
         final UUID userId = securityValidator.getUserId();
+        LOGGER.info("initializeBasket for user=" + userId
+                + ", items=" + (basket.getBasketItems() != null ? basket.getBasketItems().size() : 0));
 
         final Reservation reservation = reserveProductStock(basket, authorizationHeaderValue);
 
@@ -74,6 +77,9 @@ public class CheckoutService implements CheckoutServiceApi {
 
         final Basket result = basketMapper.toBasket(entity);
         sendMessage(result);
+
+        LOGGER.info("Basket initialized, basketId=" + result.getBasketId()
+                + ", totalAmount=" + totalAmount);
 
         return result;
     }
@@ -88,6 +94,7 @@ public class CheckoutService implements CheckoutServiceApi {
     @Override
     @Transactional(Transactional.TxType.SUPPORTS)
     public Basket getBasket(final UUID basketId, final String authorizationHeaderValue) {
+        LOGGER.info("Received getBasket call, basketId=" + basketId);
 
         securityValidator.validateToken(authorizationHeaderValue);
 
@@ -108,6 +115,8 @@ public class CheckoutService implements CheckoutServiceApi {
             );
             return null;
         }
+
+        LOGGER.info("Basket found for id=" + basketId);
 
         return basketMapper.toBasket(basketEntity);
     }
