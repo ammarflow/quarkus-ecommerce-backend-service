@@ -41,7 +41,7 @@ public class CheckoutService implements CheckoutServiceApi {
 
     @ConfigProperty(name = "checkout.payment-service.base-url")
     private String paymentServiceBaseUrl;
-    
+
     @ConfigProperty(name = "checkout.product-service.base-url")
     private String productServiceBaseUrl;
 
@@ -394,6 +394,7 @@ public class CheckoutService implements CheckoutServiceApi {
                     "Service authentication failed",
                     "Could not obtain client token from Keycloak"
             );
+
             return null;
         }
     }
