@@ -28,7 +28,7 @@ public class KafkaMessageConsumer {
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
     @Inject
-    OrderService orderService;
+    private OrderService orderService;
 
     @Inject
     KeycloakOidcClient keycloakOidcClient;
@@ -81,6 +81,6 @@ public class KafkaMessageConsumer {
     }
 
     private String fetchServiceToken() throws IOException {
-        return "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
+        return keycloakOidcClient.createToken("order-service", "order-service");
     }
 }

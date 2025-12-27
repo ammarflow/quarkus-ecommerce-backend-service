@@ -65,7 +65,7 @@ public class OrderService implements OrderServiceApi {
 
         try {
             OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
-            String token = "Bearer " + keycloakOidcClient.createToken("order-service", "orderservice");
+            String token = "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
 
             Reservation updateStatus = new Reservation();
             updateStatus.setStatus("CONFIRMED");
@@ -80,11 +80,34 @@ public class OrderService implements OrderServiceApi {
                     headers
             );
 
-            Transaction updateRequest = new Transaction();
-            updateRequest.setOrderId(orderEntity.getOrderId());
-            assert basket.getPaymentId() != null;
-            getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
+            // NOCH MAL EIN/ AUSKOMMENTIEREN -----------------
+//            Transaction updateRequest = new Transaction();
+//            updateRequest.setOrderId(orderEntity.getOrderId());
+//            assert basket.getPaymentId() != null;
+//            getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
 
+            if (basket.getPaymentId() != null) {
+                Transaction updateRequest = new Transaction();
+                updateRequest.setOrderId(orderEntity.getOrderId());
+
+                try {
+                    // Versuche Payment Service aufzurufen
+                    getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
+                    LOGGER.info("Payment transaction linked successfully.");
+                } catch (ApiException e) {
+                    // FIX: Wenn Payment Service "501 Not Implemented" sendet, ignorieren wir das,
+                    // damit die Order trotzdem erstellt wird (Phase 3 Abschluss für Order Service).
+                    if (e.getCode() == 501) {
+                        LOGGER.warning("Payment Service returned 501 Not Implemented. Skipping Payment update to finish Order creation.");
+                    } else {
+                        // Andere Fehler (z.B. 500) werfen wir weiter
+                        throw e;
+                    }
+                }
+            } else {
+                LOGGER.warning("Basket has no Payment ID! Skipping Payment update.");
+            }
+            // bis hier ---------------------------------------
             dbService.createOrder(orderEntity);
             LOGGER.info("Successfully created order with business ID: " + orderEntity.getOrderId());
 
@@ -111,18 +134,42 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
+        LOGGER.info("Cancelling order: " + orderId);
+
         try {
+//            String serviceToken = "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
+            String serviceTokenRaw = keycloakOidcClient.createToken("order-service", "order-service");
+            String serviceToken = "Bearer " + serviceTokenRaw;
             if (entity.getReservationId() != null) {
-                getProductServiceApi(authorizationHeaderValue).deleteReservation(entity.getReservationId());
+                try {
+                    getProductServiceApi(serviceToken).deleteReservation(entity.getReservationId());
+                } catch (ApiException e) {
+                    LOGGER.warning("Could not delete reservation (maybe already deleted): " + e.getMessage());
+                }
             }
+
             if (entity.getPaymentId() != null) {
-                getPaymentServiceApi(authorizationHeaderValue).cancelTransaction(entity.getPaymentId());
+                // HIER NOCHMAL ÄNDERN
+//                getPaymentServiceApi(authorizationHeaderValue).cancelTransaction(entity.getPaymentId());
+                // BIS HIER
+                try {
+                    getPaymentServiceApi(serviceToken).cancelTransaction(entity.getPaymentId());
+                } catch (ApiException e) {
+                    // Robuster Umgang mit Fehlern (z.B. Payment Service kaputt/nicht fertig)
+                    if (e.getCode() == 501 || e.getCode() == 404) {
+                        LOGGER.warning("Payment Service returned " + e.getCode() + " on Cancel. Ignoring.");
+                    } else {
+                        LOGGER.severe("Failed to cancel payment: " + e.getMessage());
+                        // Wir löschen die Order lokal trotzdem, damit der User nicht blockiert ist
+                    }
+                }
             }
 
             dbService.deleteOrder(entity);
-        } catch (ApiException e) {
-            LOGGER.log(Level.SEVERE, "Failed to cancel order upstream", e);
-            ErrorFactory.createAndThrow(Response.Status.BAD_GATEWAY, "Upstream service failed", "Cancel Failed");
+            LOGGER.info("Order deleted successfully.");
+
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
