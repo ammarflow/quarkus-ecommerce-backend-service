@@ -1,56 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <artifactId>checkout-service</artifactId>
     <description>A test service for deployment in a k8s cluster</description>
 
     <parent>
-
         <groupId>edu.hm.dako</groupId>
         <artifactId>ecommerce-template</artifactId>
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
     <dependencies>
-        <!-- https://mvnrepository.com/artifact/io.quarkus/quarkus-smallrye-jwt -->
+        <!-- JWT build -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-jwt-build</artifactId>
         </dependency>
+
         <dependency>
             <groupId>io.swagger</groupId>
             <artifactId>swagger-annotations</artifactId>
         </dependency>
-        <!-- https://mvnrepository.com/artifact/jakarta.validation/jakarta.validation-api -->
+
         <dependency>
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
         </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-resteasy-jackson</artifactId>
         </dependency>
+
         <dependency>
             <groupId>org.openapitools</groupId>
             <artifactId>jackson-databind-nullable</artifactId>
         </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-messaging-kafka</artifactId>
         </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-hibernate-orm</artifactId>
         </dependency>
+
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-h2</artifactId>
         </dependency>
+
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
         </dependency>
+
+        <!-- OIDC / Keycloak -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-oidc</artifactId>
@@ -59,9 +68,12 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-keycloak-authorization</artifactId>
         </dependency>
+        <!-- NEU: für OidcClient, OidcClients, Tokens, TokensHelper -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-oidc-client</artifactId>
+        </dependency>
     </dependencies>
-
-
 
     <build>
         <plugins>
@@ -83,16 +95,14 @@
                     </execution>
                 </executions>
             </plugin>
+
             <plugin>
                 <groupId>com.ethlo.zally</groupId>
                 <artifactId>zally-maven-plugin</artifactId>
                 <version>1.1.1</version>
                 <configuration>
-                    <!--Configure severities that fail the build. Default is MUST, SHOULD -->
                     <failOn>MUST</failOn>
-                    <!-- The input file to validate -->
                     <source>${project.basedir}/src/main/resources/checkout-openapi.yaml</source>
-                    <!--Ignore certain rules. Default is none -->
                     <skipRules>
                         <skipRule>ApiAudienceRule</skipRule>
                         <skipRule>ApiIdentifierRule</skipRule>
@@ -101,7 +111,6 @@
                         <skipRule>NoVersionInUriRule</skipRule>
                         <skipRule>FunctionalNamingForHostnamesRule</skipRule>
                     </skipRules>
-                    <!-- Write the result of the validation to file. Optional-->
                     <resultFile>target/api_validation_result.yaml</resultFile>
                 </configuration>
                 <executions>
@@ -114,13 +123,13 @@
                 </executions>
                 <dependencies>
                     <dependency>
-                        <!-- The pluggable rule-set you want to run -->
                         <groupId>org.zalando</groupId>
                         <artifactId>zally-ruleset-zalando</artifactId>
                         <version>2.1.1</version>
                     </dependency>
                 </dependencies>
             </plugin>
+
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
@@ -132,7 +141,9 @@
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/product-service/src/main/resources/product-openapi.yaml</inputSpec>
+                            <inputSpec>
+                                ${project.parent.basedir}/product-service/src/main/resources/product-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -153,13 +164,16 @@
                             <configHelp>false</configHelp>
                         </configuration>
                     </execution>
+
                     <execution>
                         <id>payment-service-client</id>
                         <goals>
                             <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <inputSpec>${project.parent.basedir}/payment-service/src/main/resources/payment-openapi.yaml</inputSpec>
+                            <inputSpec>
+                                ${project.parent.basedir}/payment-service/src/main/resources/payment-openapi.yaml
+                            </inputSpec>
                             <generatorName>java</generatorName>
                             <output>${project.build.directory}/generated-sources/java</output>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -180,6 +194,7 @@
                             <configHelp>false</configHelp>
                         </configuration>
                     </execution>
+
                     <execution>
                         <goals>
                             <goal>generate</goal>

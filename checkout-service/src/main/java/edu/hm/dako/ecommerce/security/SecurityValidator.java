@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.UUID;
@@ -22,7 +23,9 @@ public class SecurityValidator {
     private static final Logger LOGGER = Logger.getLogger(SecurityValidator.class.getName());
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String ROLE_ORDER_SERVICE = "order-service";
-    private static final String INSTANCE_URI = "http://localhost:8083/";
+
+    @ConfigProperty(name = "checkout.checkout-service.base-url")
+    private String checkoutServiceBaseUrl;
 
     @Inject
     private SecurityIdentity identity;
@@ -87,7 +90,7 @@ public class SecurityValidator {
             if (subject == null || subject.isBlank()) {
                 LOGGER.warning("getUserId: JWT subject is null or blank");
                 throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is missing");
-                return null; // for compiler, unreachable at runtime
+                return null;
             }
             return UUID.fromString(subject);
         } catch (IllegalArgumentException e) {
@@ -129,7 +132,7 @@ public class SecurityValidator {
         problem.setStatus(status.getStatusCode());
         problem.setTitle(title);
         problem.setDetail(detail);
-        problem.setInstance(INSTANCE_URI);
+        problem.setInstance(checkoutServiceBaseUrl);
 
         throw new WebApplicationException(detail,
                 Response.status(status)
@@ -154,7 +157,6 @@ public class SecurityValidator {
         if (e.getCode() >= 500 || e.getCode() == 0) {
             return Response.Status.SERVICE_UNAVAILABLE;
         }
-        // any other upstream 4xx is treated as business conflict for checkout
         return Response.Status.CONFLICT;
     }
 
