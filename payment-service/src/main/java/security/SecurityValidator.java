@@ -1,5 +1,6 @@
 package security;
 
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
@@ -16,19 +17,23 @@ public class SecurityValidator {
     private static final Logger LOGGER = Logger.getLogger(SecurityValidator.class.getName());
 
     @Inject
+    SecurityIdentity securityIdentity;
+
+    @Inject
     private JsonWebToken jwt;
 
     /**
-     * Validates the presence and format of the Bearer token.
+     * Validates the presence and format of the Bearer token and checks if the session is valid.
      *
-     * @param authorizationHeaderValue The raw Authorization header string.
+     * @param authorizationHeaderValue The raw Authorization header string from the request.
+     * @throws WebApplicationException with 401 status if validation fails.
      */
     public void validateToken(final String authorizationHeaderValue) {
         if (authorizationHeaderValue == null || !authorizationHeaderValue.startsWith("Bearer ")) {
             throwProblem(Response.Status.UNAUTHORIZED, "No valid Bearer token provided.");
         }
 
-        if (jwt == null || jwt.getName() == null) {
+        if (securityIdentity == null || securityIdentity.isAnonymous()) {
             throwProblem(Response.Status.UNAUTHORIZED, "Token invalid or expired.");
         }
     }
@@ -37,11 +42,15 @@ public class SecurityValidator {
      * Ensures that the authenticated user possesses a specific role.
      * Throws a Forbidden exception if the role is missing.
      *
-     * @param requiredRole The role required to access the resource.
+     * @param requiredRole The role name required to access the resource (e.g., "user", "webshopadmin").
+     * @throws WebApplicationException with 403 status if the role is missing.
      */
     public void ensureUserHasRole(final String requiredRole) {
-        if (!jwt.getGroups().contains(requiredRole)) {
-            LOGGER.warning("User " + jwt.getName() + " missing role: " + requiredRole);
+        if (!securityIdentity.hasRole(requiredRole)) {
+            String userName = (securityIdentity.getPrincipal() != null)
+                    ? securityIdentity.getPrincipal().getName() : "Unknown";
+
+            LOGGER.warning("User " + userName + " missing role: " + requiredRole);
             throwProblem(Response.Status.FORBIDDEN, "User missing required role: " + requiredRole);
         }
     }
@@ -54,16 +63,17 @@ public class SecurityValidator {
      * @return true if the user has the role, false otherwise.
      */
     public boolean hasRole(final String role) {
-        return jwt.getGroups().contains(role);
+        return securityIdentity.hasRole(role);
     }
 
     /**
-     * Extracts the User ID (Subject) from the JWT.
+     * Extracts the User ID (Subject/sub) from the JSON Web Token.
      *
-     * @return The User ID string.
+     * @return The User ID as a string.
+     * @throws WebApplicationException with 401 status if the subject is missing.
      */
     public String getUserIdFromToken() {
-        String userId = jwt.getSubject();
+        String userId = (jwt != null) ? jwt.getSubject() : null;
 
         if (userId == null) {
             throwProblem(Response.Status.UNAUTHORIZED, "Token contains no User ID (sub).");
