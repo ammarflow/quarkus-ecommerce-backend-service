@@ -146,6 +146,7 @@
                             <apiPackage>${openapi.generator.api.package}.product</apiPackage>
                             <library>apache-httpclient</library>
                             <configOptions>
+                                <invokerPackage>edu.hm.dako</invokerPackage>
                                 <serializationLibrary>jackson</serializationLibrary>
                                 <dateLibrary>java-8</dateLibrary>
                                 <useJakartaEe>true</useJakartaEe>
