@@ -23,8 +23,8 @@ public class TestDataUtil {
         Order order = new Order();
         // to generate random values
         Random javaRandom = new Random();
-        order.setOrderId(javaRandom.nextInt(1000));
-        order.setUserId(javaRandom.nextInt(1000));
+        order.setOrderId(String.valueOf(javaRandom.nextInt(1000)));
+        order.setUserId(String.valueOf(javaRandom.nextInt(1000)));
 
         List<OrderItem> orderItems = new ArrayList<>();
 

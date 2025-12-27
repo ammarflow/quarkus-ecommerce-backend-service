@@ -6,6 +6,7 @@ import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
+import edu.hm.dako.order.OrderServiceApi;
 import edu.hm.dako.product.ProductServiceApi;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
@@ -14,6 +15,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -34,29 +36,39 @@ public class AggregationService {
     private AggregationProductMapper productMapper;
     @Inject
     private AggregationCartMapper cartMapper;
-
+    @Inject
+    private AggregationOrderMapper orderMapper;
     /**
      * Returns the orders of the user identified by the JWT token.
      *
      * @param authorizationHeaderValue - the JWT token
      * @return - the orders of the users.
      */
+
     @GET
     @Path("orders")
     @Produces("application/json")
     public List<Order> getOrders(@HeaderParam("Authorization") final String authorizationHeaderValue) {
-        LOGGER.info("Received getOrders Call with Authorization header " + authorizationHeaderValue);
-        // fetching orders is only possible for logged-in users
+        LOGGER.info("Received getOrders Call");
         validateToken(authorizationHeaderValue);
 
-        // TODO replace testOrders with real orders
-        List<Order> orders = new ArrayList<>();
+        try {
+            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final List<edu.hm.dako.order.model.Order> clientOrders = api.getOrders().getOrders();
 
-        orders.add(TestDataUtil.generateTestOrder());
+            final List<Order> result = new ArrayList<>();
+            for (edu.hm.dako.order.model.Order clientOrder : clientOrders) {
+                result.add(orderMapper.toLocalOrder(clientOrder));
+            }
+            return result;
 
-        orders.add(TestDataUtil.generateTestOrder());
-
-        return orders;
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
+            throw new WebApplicationException("Order Service API Error", Response.Status.BAD_GATEWAY);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
+            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+        }
     }
 
     /**
@@ -68,13 +80,27 @@ public class AggregationService {
     @DELETE
     @Path("orders")
     public void cancelOrder(final Order orderData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
-        // cancelling orders is only possible for logged-in users
         validateToken(authorizationHeaderValue);
+
+        if (orderData == null || orderData.getOrderId() == null) {
+            throw new WebApplicationException("Invalid Order Data", Response.Status.BAD_REQUEST);
+        }
+
         try {
-            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall order Data " + orderData);
+            LOGGER.info("Forwarding cancelOrder to Order Service: " + orderData.getOrderId());
+            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+
+            api.cancelOrder(UUID.fromString(orderData.getOrderId()));
+
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Failed to cancel order: " + e.getCode(), e);
+            throw new WebApplicationException("Could not cancel order: " + e.getMessage(),
+                    Response.Status.fromStatusCode(e.getCode()));
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid UUID format", Response.Status.BAD_REQUEST);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
+            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -243,6 +269,10 @@ public class AggregationService {
         String checkoutServiceBasePath = "http://localhost:8083";
         ApiClient apiClient = getApiClient(checkoutServiceBasePath, authorizationHeaderValue);
         return new CheckoutServiceApi(apiClient);
+    }
+
+    private OrderServiceApi getOrderServiceApi(final String authorizationHeaderValue) {
+        return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
     }
 
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {

@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -23,9 +24,10 @@ public class OrderMapper {
      * @param basket The source basket from the Checkout Service.
      * @return A populated OrderEntity.
      */
-    public OrderEntity toEntity(final Basket basket) {
+    public OrderEntity toEntity(final Basket basket, final UUID orderId) {
         OrderEntity orderEntity = new OrderEntity();
 
+        orderEntity.setOrderId(orderId);
         orderEntity.setUserId(basket.getUserId());
         orderEntity.setBasketId(basket.getBasketId());
         orderEntity.setOrderTotalPrice(basket.getTotalPrice());
@@ -81,9 +83,6 @@ public class OrderMapper {
 
         for (BasketItem basketItem : basketItems) {
             Product product = basketItem.getProduct();
-            if (product == null) {
-                continue;
-            }
 
             OrderItemEntity itemEntity = new OrderItemEntity();
             itemEntity.setOrder(order);

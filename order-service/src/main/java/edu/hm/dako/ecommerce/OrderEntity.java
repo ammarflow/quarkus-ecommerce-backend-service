@@ -16,6 +16,8 @@ public class OrderEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
     @Column(name = "order_id")
     private UUID orderId;
 
@@ -27,6 +29,8 @@ public class OrderEntity {
 
     private double orderTotalPrice;
     private UUID paymentId;
+
+    @Column(name = "reservation_id")
     private UUID reservationId;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
@@ -38,6 +42,14 @@ public class OrderEntity {
 
     public void setOrderId(final UUID orderId) {
         this.orderId = orderId;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
     }
 
     public UUID getUserId() {

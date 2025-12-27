@@ -1,6 +1,7 @@
 package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.ApiClient;
+import edu.hm.dako.ApiException;
 import edu.hm.dako.OrderServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.model.*;
@@ -18,6 +19,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -44,6 +46,9 @@ public class OrderService implements OrderServiceApi {
     @Inject
     KeycloakOidcClient keycloakOidcClient;
 
+    @Inject
+    ApiClientsFactory apiClientsFactory;
+
     /**
      * Handles the creation of a new order from a validated basket.
      * Performs distributed transaction steps: confirm stock and link payment.
@@ -56,8 +61,10 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
+        UUID localOrderId = UUID.randomUUID();
+
         try {
-            OrderEntity orderEntity = orderMapper.toEntity(basket);
+            OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
             String token = "Bearer " + keycloakOidcClient.createToken("order-service", "orderservice");
 
             Reservation updateStatus = new Reservation();
@@ -81,8 +88,7 @@ public class OrderService implements OrderServiceApi {
 
         } catch (IOException e) {
             LOGGER.severe("Authentication with Keycloak failed: " + e.getMessage());
-        } catch (Exception e) {
-            LOGGER.severe("Failed to process order for basket " + basket.getBasketId() + ": " + e.getMessage());
+        } catch (ApiException e) {
             throw new RuntimeException(e);
         }
     }
@@ -90,6 +96,7 @@ public class OrderService implements OrderServiceApi {
     @Override
     public void cancelOrder(UUID orderId, String authorizationHeaderValue) {
         verifyUserIdentity();
+        UUID userId = UUID.fromString(jwt.getSubject());
         OrderEntity entity = dbService.findOrderByOrderId(orderId);
 
         if (entity == null) {
@@ -97,7 +104,24 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
-        dbService.deleteOrder(entity);
+        if (!entity.getUserId().equals(userId)) {
+            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN, "Not your order", "Forbidden");
+            return;
+        }
+
+        try {
+            if (entity.getReservationId() != null) {
+                getProductServiceApi(authorizationHeaderValue).deleteReservation(entity.getReservationId());
+            }
+            if (entity.getPaymentId() != null) {
+                getPaymentServiceApi(authorizationHeaderValue).cancelTransaction(entity.getPaymentId());
+            }
+
+            dbService.deleteOrder(entity);
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Failed to cancel order upstream", e);
+            ErrorFactory.createAndThrow(Response.Status.BAD_GATEWAY, "Upstream service failed", "Cancel Failed");
+        }
     }
 
     @Override
