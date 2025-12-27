@@ -59,6 +59,10 @@ public class InventoryManager {
      * @param entity The reservation entity containing the items to restore.
      */
     public void restoreInventory(final ReservationEntity entity) {
+        if (entity.getStatus() == ReservationEntity.ReservationStatus.CANCELLED) {
+            LOGGER.warning("Attempted to restore inventory for already CANCELLED reservation...");
+            return;
+        }
         for (ReservationItemEntity item : entity.getItems()) {
             ProductEntity product = dbService.getProductEntityWithLockAndTimeout(item.getProductId());
             if (product != null) {

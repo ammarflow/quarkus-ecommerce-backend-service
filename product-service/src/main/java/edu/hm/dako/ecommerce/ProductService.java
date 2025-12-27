@@ -124,8 +124,14 @@ public class ProductService implements ProductServiceApi {
             utils.throwProblem(Response.Status.NOT_FOUND, "Not Found", "Reservation ID unknown");
         }
 
+        if (entity.getStatus() == ReservationEntity.ReservationStatus.CANCELLED) {
+            LOGGER.info("Reservation " + reservationId + " is already cancelled. Ignoring request.");
+            return;
+        }
+
         inventoryManager.restoreInventory(entity);
-        dbService.remove(entity);
+
+        entity.setStatus(ReservationEntity.ReservationStatus.CANCELLED);
     }
 
     /**
@@ -146,7 +152,7 @@ public class ProductService implements ProductServiceApi {
                 LOGGER.info("Scheduler: Found expired reservation " + reservation.getId());
 
                 inventoryManager.restoreInventory(reservation);
-                dbService.remove(reservation);
+                reservation.setStatus(ReservationEntity.ReservationStatus.CANCELLED);
 
                 LOGGER.info("Scheduler: Auto-cancelled reservation " + reservation.getId());
             }

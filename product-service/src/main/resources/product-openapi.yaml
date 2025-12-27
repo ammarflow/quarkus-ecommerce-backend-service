@@ -292,7 +292,7 @@ components:
         product_type:
           type: string
           description: Type of the product (e.g. DOG_FOOD, CAT_FOOD).
-          x-extinsible-enum:
+          x-extensible-enum:
             - DOG_FOOD
             - CAT_FOOD
             - BIRD_FOOD
