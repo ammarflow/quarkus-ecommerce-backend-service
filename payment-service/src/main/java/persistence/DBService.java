@@ -4,12 +4,16 @@ import edu.hm.dako.model.Balance;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * This service can be used to interact with an in-memory relational database called H2.
+ * It provides methods for managing user credits and transaction records.
  */
 @ApplicationScoped
 public class DBService {
@@ -63,15 +67,18 @@ public class DBService {
      * Retrieves a user's credit account with a PESSIMISTIC_WRITE lock.
      * This prevents race conditions during payment processing.
      *
-     * @param userId The unique identifier of the user (Primary Key).
-     * @return The UserCreditEntity entity if found, otherwise null.
+     * @param userId The unique identifier of the user.
+     * @return The UserCreditEntity entity.
      */
     public UserCreditEntity getUserCredit(final String userId) {
-        return em.find(UserCreditEntity.class, userId);
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("jakarta.persistence.lock.timeout", 5000L);
+
+        return em.find(UserCreditEntity.class, userId, LockModeType.PESSIMISTIC_WRITE, properties);
     }
 
     /**
-     * Retrieves user credit without locking (for read-only access).
+     * Retrieves user credit (for read-only access).
      *
      * @param userId The unique identifier.
      * @return The entity or null.
@@ -97,11 +104,15 @@ public class DBService {
      */
     @Transactional
     public void saveTransaction(final TransactionEntity transactionEntity) {
-        em.persist(transactionEntity);
+        if (transactionEntity.getId() != null) {
+            em.merge(transactionEntity);
+        } else {
+            em.persist(transactionEntity);
+        }
     }
 
     /**
-     * Helper method for Balance.
+     * Helper method to convert credit entity data into a Balance DTO.
      *
      * @param userId The unique identifier of the user.
      * @return The Balance object containing the total credits.
@@ -119,12 +130,27 @@ public class DBService {
     }
 
     /**
-     * Method for webhook.
-     * @param userId The unique identifier of the user.
-     * @param initialCredits The initial credits to assign (can be null).
+     * Initializes a user account via webhook.
+     * * @param userId The unique identifier of the user.
+     * @param initialCredits The initial credits to assign (defaults to 0.0 if null).
      */
     @Transactional
     public void createUserAccount(final String userId, final Double initialCredits) {
         createUserCredit(userId, initialCredits != null ? initialCredits : 0.0);
+    }
+
+    /**
+     * Retrieves a specific transaction by its business ID.
+     * * @param transactionId The UUID of the transaction as a string.
+     * @return The TransactionEntity or null if not found.
+     */
+    public TransactionEntity getTransaction(final String transactionId) {
+        try {
+            return em.createQuery("SELECT t FROM TransactionEntity t WHERE t.transactionId = :tid", TransactionEntity.class)
+                    .setParameter("tid", transactionId)
+                    .getSingleResult();
+        } catch (jakarta.persistence.NoResultException e) {
+            return null;
+        }
     }
 }
