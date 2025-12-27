@@ -35,13 +35,9 @@ public class BasketEntity {
     private List<BasketItemEntity> basketItems = new ArrayList<>();
 
     /**
-     * Creates an empty BasketEntity instance
-     * with a generated unique identifier if not already given.
+     * Default constructor required by JPA.
      */
     public BasketEntity() {
-        if (this.basketId == null) {
-            this.basketId = UUID.randomUUID();
-        }
     }
 
     public UUID getBasketId() {
@@ -110,6 +106,9 @@ public class BasketEntity {
      * @param basketItem the item to add to this basket
      */
     private void addItem(final BasketItemEntity basketItem) {
+        if (basketItem == null) {
+            return;
+        }
         basketItems.add(basketItem);
         basketItem.setBasket(this);
     }
