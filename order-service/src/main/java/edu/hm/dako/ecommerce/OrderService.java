@@ -73,6 +73,7 @@ public class OrderService implements OrderServiceApi {
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Authorization", token);
 
+            assert basket.getReservationId() != null;
             getProductServiceApi(token).confirmReservation(
                     basket.getReservationId(),
                     updateStatus,
@@ -81,6 +82,7 @@ public class OrderService implements OrderServiceApi {
 
             Transaction updateRequest = new Transaction();
             updateRequest.setOrderId(orderEntity.getOrderId());
+            assert basket.getPaymentId() != null;
             getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
 
             dbService.createOrder(orderEntity);
@@ -146,15 +148,13 @@ public class OrderService implements OrderServiceApi {
     }
 
     private ProductServiceApi getProductServiceApi(final String token) {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath("http://localhost:8082");
+        ApiClient apiClient = apiClientsFactory.getApiClient("http://localhost:8082");
         apiClient.addDefaultHeader("Authorization", token);
         return new ProductServiceApi(apiClient);
     }
 
     private PaymentServiceApi getPaymentServiceApi(final String token) {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath("http://localhost:8081");
+        ApiClient apiClient = apiClientsFactory.getApiClient("http://localhost:8081");
         apiClient.addDefaultHeader("Authorization", token);
         return new PaymentServiceApi(apiClient);
     }
