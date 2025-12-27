@@ -10,10 +10,10 @@ import java.util.List;
 public class Order {
 
     @JsonProperty("orderId")
-    private long orderId;
+    private String orderId;
 
     @JsonProperty("userId")
-    private long userId;
+    private String userId;
 
     @JsonProperty("totalPrice")
     private double totalPrice;
@@ -21,19 +21,19 @@ public class Order {
     @JsonProperty("items")
     private List<OrderItem> items;
 
-    public long getOrderId() {
+    public String getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(final long orderId) {
+    public void setOrderId(final String orderId) {
         this.orderId = orderId;
     }
 
-    public long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(final long userId) {
+    public void setUserId(final String userId) {
         this.userId = userId;
     }
 

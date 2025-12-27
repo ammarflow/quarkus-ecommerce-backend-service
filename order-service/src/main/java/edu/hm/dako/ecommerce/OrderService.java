@@ -19,6 +19,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -95,6 +96,7 @@ public class OrderService implements OrderServiceApi {
     @Override
     public void cancelOrder(UUID orderId, String authorizationHeaderValue) {
         verifyUserIdentity();
+        UUID userId = UUID.fromString(jwt.getSubject());
         OrderEntity entity = dbService.findOrderByOrderId(orderId);
 
         if (entity == null) {
@@ -102,7 +104,24 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
-        dbService.deleteOrder(entity);
+        if (!entity.getUserId().equals(userId)) {
+            ErrorFactory.createAndThrow(Response.Status.FORBIDDEN, "Not your order", "Forbidden");
+            return;
+        }
+
+        try {
+            if (entity.getReservationId() != null) {
+                getProductServiceApi(authorizationHeaderValue).deleteReservation(entity.getReservationId());
+            }
+            if (entity.getPaymentId() != null) {
+                getPaymentServiceApi(authorizationHeaderValue).cancelTransaction(entity.getPaymentId());
+            }
+
+            dbService.deleteOrder(entity);
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Failed to cancel order upstream", e);
+            ErrorFactory.createAndThrow(Response.Status.BAD_GATEWAY, "Upstream service failed", "Cancel Failed");
+        }
     }
 
     @Override
