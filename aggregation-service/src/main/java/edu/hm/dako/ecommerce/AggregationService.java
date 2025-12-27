@@ -41,13 +41,13 @@ public class AggregationService {
     private AggregationOrderMapper orderMapper;
     @Inject
     private AggregationPaymentMapper paymentMapper;
+
     /**
      * Returns the orders of the user identified by the JWT token.
      *
      * @param authorizationHeaderValue - the JWT token
      * @return - the orders of the users.
      */
-
     @GET
     @Path("orders")
     @Produces("application/json")
@@ -211,7 +211,7 @@ public class AggregationService {
     /**
      * Validates the Authorization header and ensures that a logged-in user exists.
      *
-     * @param authorizationHeaderValue the incoming Authorization header (expected: 'Bearer <jwt>')
+     * @param authorizationHeaderValue the incoming Authorization header (expected: 'Bearer {@code <jwt>}')
      */
     private void validateToken(final String authorizationHeaderValue) {
 
@@ -252,17 +252,16 @@ public class AggregationService {
 
             try {
                 PaymentServiceApi api = getPaymentServiceApi(authorizationHeaderValue);
-
                 edu.hm.dako.payment.model.Balance clientBalance = api.getBalance();
 
                 return paymentMapper.toLocalBalance(clientBalance);
 
             } catch (ApiException e) {
                 LOGGER.log(Level.SEVERE, "Payment Service API Error: " + e.getCode(), e);
-                throw new WebApplicationException("Payment Service Error", Response.Status.BAD_GATEWAY);
+                throw new WebApplicationException("Payment Service Error", e, Response.Status.BAD_GATEWAY);
             } catch (ProcessingException e) {
                 LOGGER.log(Level.SEVERE, "Payment Service Unreachable", e);
-                throw new WebApplicationException("Payment Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+                throw new WebApplicationException("Payment Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
             }
         } else {
             throw new WebApplicationException(Response.Status.FORBIDDEN);
@@ -296,6 +295,7 @@ public class AggregationService {
     private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
         return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
     }
+
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
         ApiClient apiClient = new ApiClient();
         if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {
