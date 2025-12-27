@@ -7,6 +7,7 @@ import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.order.OrderServiceApi;
+import edu.hm.dako.payment.PaymentServiceApi;
 import edu.hm.dako.product.ProductServiceApi;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
@@ -38,7 +39,8 @@ public class AggregationService {
     private AggregationCartMapper cartMapper;
     @Inject
     private AggregationOrderMapper orderMapper;
-
+    @Inject
+    private AggregationPaymentMapper paymentMapper;
     /**
      * Returns the orders of the user identified by the JWT token.
      *
@@ -246,12 +248,27 @@ public class AggregationService {
     @Path("balance")
     public Balance getBalance(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         // getting the balance is only possible for logged-in admin users
+        validateToken(authorizationHeaderValue);
+
         if (verifyThatUserIsInRole("webshopadmin")) {
-            LOGGER.info("received getBalance request with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to payment service");
-            return TestDataUtil.generateTestBalance();
+            LOGGER.info("Forwarding getBalance request to Payment Service");
+
+            try {
+                PaymentServiceApi api = getPaymentServiceApi(authorizationHeaderValue);
+
+                edu.hm.dako.payment.model.Balance clientBalance = api.getBalance();
+
+                return paymentMapper.toLocalBalance(clientBalance);
+
+            } catch (ApiException e) {
+                LOGGER.log(Level.SEVERE, "Payment Service API Error: " + e.getCode(), e);
+                throw new WebApplicationException("Payment Service Error", Response.Status.BAD_GATEWAY);
+            } catch (ProcessingException e) {
+                LOGGER.log(Level.SEVERE, "Payment Service Unreachable", e);
+                throw new WebApplicationException("Payment Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+            }
         } else {
-            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+            throw new WebApplicationException(Response.Status.FORBIDDEN);
         }
     }
 
@@ -279,6 +296,9 @@ public class AggregationService {
         return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
     }
 
+    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
+        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
+    }
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
         ApiClient apiClient = new ApiClient();
         if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {

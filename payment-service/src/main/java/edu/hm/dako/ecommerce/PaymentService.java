@@ -59,88 +59,106 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Cancels a transaction (Refund).
-     * This will be implemented in Phase 3.
+     * Cancels an existing transaction and performs a refund of the credits.
+     * This method implements the compensation logic for Phase 3. It ensures that
+     * the transaction is marked as CANCELLED and the previously reserved or
+     * deducted amount is added back to the user's credit balance.
+     * <p>
+     * Access is restricted to users with the Admin role.
+     * </p>
+     *
+     * @param transactionId            The unique identifier (UUID) of the transaction to cancel.
+     * @param authorizationHeaderValue The JWT Bearer token for authentication and admin authorization.
+     * @throws WebApplicationException with 404 if the transaction is unknown,
+     * or 403 if the user lacks admin permissions.
      */
     @Override
     public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
         securityValidator.ensureUserHasRole(ROLE_ADMIN);
 
-        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
+        TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
+
+        if (transactionEntity == null) {
+            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction not found.");
+            return;
+        }
+
+        if ("CANCELLED".equals(transactionEntity.getStatus())) {
+            LOGGER.info("Transaction " + transactionId + " is already cancelled.");
+            return;
+        }
+
+        UserCreditEntity creditEntity = dbService.getUserCredit(transactionEntity.getUserId());
+
+        if (creditEntity != null) {
+            double newBalance = creditEntity.getBalance() + transactionEntity.getAmount();
+            creditEntity.setBalance(newBalance);
+            dbService.updateUserCredit(creditEntity);
+            LOGGER.info("Refunded " + transactionEntity.getAmount() + " to user " + transactionEntity.getUserId());
+        } else {
+            LOGGER.warning("User account not found for refund. Transaction marked cancelled anyway.");
+        }
+
+        transactionEntity.setStatus("CANCELLED");
+        dbService.saveTransaction(transactionEntity);
     }
 
     /**
      * Creates a new payment transaction.
-     * * Called by the Order-Service when a customer places an order.
+     * This method is called by the Checkout-Service (Phase: PREPARE).
+     * It validates that the caller is the Checkout-Service and that the specified
+     * user has sufficient credits.
      *
-     * @param transaction              The transaction details sent by the client (contains revenue).
-     * @param authorizationHeaderValue The JWT Bearer token.
-     * @return The created Transaction object including the generated ID and status.
+     * @param transaction              The transaction details including the user ID and amount.
+     * @param authorizationHeaderValue The JWT Bearer token of the Checkout-Service.
+     * @return The created Transaction object with its initial status.
      */
     @Override
     public Transaction createTransaction(final Transaction transaction, final String authorizationHeaderValue) {
-        LOGGER.info("createTransaction called");
+        LOGGER.info("createTransaction called by Checkout-Service (Phase: PREPARE)");
 
         securityValidator.validateToken(authorizationHeaderValue);
         securityValidator.ensureUserHasRole(ROLE_CHECKOUT_SERVICE);
 
-        if (transaction == null || transaction.getAmount() == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Transaction body or amount is missing");
+        if (transaction == null || transaction.getAmount() == null || transaction.getUserId() == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Transaction data or user ID is missing.");
             return null;
         }
 
+        String targetUserId = transaction.getUserId().toString();
         double amount = transaction.getAmount();
 
-        if (amount <= 0) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Amount must be positive.");
-        }
+        UserCreditEntity credit = dbService.getUserCredit(targetUserId);
 
-        UUID userIdFromTransaction = transaction.getUserId();
-        if (userIdFromTransaction == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Missing User", "Transaction must contain a userId.");
+        if (credit == null || credit.getBalance() < amount) {
+            throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User does not have enough credits.");
             return null;
         }
 
-        String userIdString = userIdFromTransaction.toString();
-
-        UserCreditEntity credit = dbService.getUserCredit(userIdString);
-        if (credit == null) {
-            throwProblem(Response.Status.FORBIDDEN, "User Not Found", "No credit account found for this user.");
-            return null;
-        }
-
-        double currentBalance = credit.getBalance();
-        if (currentBalance < amount) {
-            throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User balance (\" + currentBalance + \") is too low.");
-        }
-
-        credit.setBalance(currentBalance - amount);
+        credit.setBalance(credit.getBalance() - amount);
         dbService.updateUserCredit(credit);
-        LOGGER.info("Credits deducted. New balance: " + credit.getBalance());
 
         String newTransactionId = UUID.randomUUID().toString();
-
         TransactionEntity entity = new TransactionEntity();
         entity.setTransactionId(newTransactionId);
-        entity.setUserId(userIdString);
+        entity.setUserId(targetUserId);
         entity.setAmount(amount);
-        entity.setStatus("PAID");
+        entity.setStatus("PENDING");
+        entity.setOrderId(null);
 
         dbService.saveTransaction(entity);
 
-        Transaction response = new Transaction();
-        response.setTransactionId(UUID.fromString(newTransactionId));
-        response.setUserId(userIdFromTransaction);
-        response.setAmount(amount);
-        response.setStatus(entity.getStatus());
-
-        return response;
+        return mapEntityToDto(entity);
     }
 
     /**
-     * Retrieves the balance for the calling user.
-     * Can be called by the User directly (Frontend) or Admin.
+     * Retrieves the balance information.
+     * Admins receive the total shop revenue and all transactions.
+     * Customers receive their own current credit balance.
+     *
+     * @param authorizationHeaderValue The JWT Bearer token of the caller.
+     * @return A Balance object containing the relevant financial data.
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
@@ -148,33 +166,31 @@ public class PaymentService implements PaymentServiceApi {
 
         securityValidator.validateToken(authorizationHeaderValue);
 
-        boolean isAdmin = securityValidator.hasRole(ROLE_ADMIN);
-        boolean isCustomer = securityValidator.hasRole(ROLE_CUSTOMER);
-
-        if (!isAdmin && !isCustomer) {
-            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Insufficient permissions to view balance.");
-        }
-
-        if (isAdmin) {
-            LOGGER.info("Admin request: Returning total revenue and transaction list.");
+        if (securityValidator.hasRole(ROLE_ADMIN)) {
+            LOGGER.info("Admin Access: Returning total webshop revenue.");
 
             Double totalRevenue = dbService.getTotalRevenue();
 
             List<TransactionEntity> entities = dbService.getAllTransactions();
 
-            List<Transaction> transactionDtos = entities.stream()
-                    .map(this::mapEntityToDto)
-                    .collect(Collectors.toList());
-
             Balance adminBalance = new Balance();
             adminBalance.setTotal(totalRevenue);
-            adminBalance.setTransactions(transactionDtos);
+            adminBalance.setTransactions(entities.stream()
+                    .map(this::mapEntityToDto)
+                    .collect(Collectors.toList()));
 
             return adminBalance;
         }
 
-        String userId = securityValidator.getUserIdFromToken();
-        return dbService.getBalanceForUser(userId);
+        if (securityValidator.hasRole(ROLE_CUSTOMER)) {
+            String userId = securityValidator.getUserIdFromToken();
+            LOGGER.info("Customer Access: Fetching balance for user: " + userId);
+
+            return dbService.getBalanceForUser(userId);
+        }
+
+        throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No valid role found to access balance.");
+        return null;
     }
 
     /**
@@ -206,28 +222,54 @@ public class PaymentService implements PaymentServiceApi {
             return;
         }
 
-        double initialCredits = 100.0;
+        double initialCredits = 1000.0;
 
         dbService.createUserAccount(userId, initialCredits);
         LOGGER.info("Initialized account for user " + userId + " with " + initialCredits + " credits.");
     }
 
     /**
-     * Updates an existing transaction (e.g., linking an Order ID).
-     * This will be implemented in Phase 3.
+     * Updates an existing transaction, typically to set the order ID and status to PAID.
+     * Called by the Order-Service during the COMMIT phase.
+     *
+     * @param transactionId            The ID of the transaction to update.
+     * @param transaction              The updated transaction data (contains orderId).
+     * @param authorizationHeaderValue The JWT Bearer token.
+     * @return The updated Transaction DTO.
      */
     @Override
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
-        securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_CHECKOUT_SERVICE);
+        LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
 
-        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
-        return null;
+        securityValidator.validateToken(authorizationHeaderValue);
+        securityValidator.ensureUserHasRole(ROLE_CUSTOMER);
+
+        TransactionEntity entity = dbService.getTransaction(transactionId.toString());
+        if (entity == null) {
+            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
+            return null;
+        }
+
+        if (!entity.getUserId().equals(securityValidator.getUserIdFromToken())) {
+            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Not your transaction.");
+        }
+
+        if (transaction != null && transaction.getOrderId() != null) {
+            entity.setOrderId(transaction.getOrderId().toString());
+        }
+        entity.setStatus("PAID");
+
+        dbService.saveTransaction(entity);
+        return mapEntityToDto(entity);
     }
 
+    /**
+     * Maps a database TransactionEntity to a Transaction DTO.
+     * * @param entity The persistence entity.
+     * @return The DTO for API responses.
+     */
     private Transaction mapEntityToDto(TransactionEntity entity) {
         Transaction dto = new Transaction();
-        // Fallback checks für null-Werte in der DB
         if (entity.getTransactionId() != null) {
             dto.setTransactionId(UUID.fromString(entity.getTransactionId()));
         }
@@ -236,6 +278,10 @@ public class PaymentService implements PaymentServiceApi {
         }
         dto.setAmount(entity.getAmount());
         dto.setStatus(entity.getStatus());
+
+        if (entity.getOrderId() != null) {
+            dto.setOrderId(UUID.fromString(entity.getOrderId()));
+        }
         return dto;
     }
 }
