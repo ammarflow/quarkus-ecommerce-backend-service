@@ -28,7 +28,7 @@ public class AggregationCartMapper {
      * </p>
      *
      * @param cart the incoming cart from the frontend
-     * @return Basket Model for the Checkout service
+     * @return Basket model for the Checkout service
      * @throws WebApplicationException with 400 if the cart is invalid
      */
     public Basket toBasket(final Cart cart) {
@@ -43,6 +43,9 @@ public class AggregationCartMapper {
         for (CartItem cartItem : cart.getCartItems()) {
             if (cartItem == null) {
                 throw new WebApplicationException("Cart contains null item", Response.Status.BAD_REQUEST);
+            }
+            if (cartItem.getProduct() == null) {
+                throw new WebApplicationException("Cart item is missing product", Response.Status.BAD_REQUEST);
             }
 
             final String id = cartItem.getProduct().getId();

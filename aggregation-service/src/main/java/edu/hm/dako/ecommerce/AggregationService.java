@@ -1,7 +1,5 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
@@ -32,8 +30,6 @@ public class AggregationService {
     @Inject
     private SecurityIdentity identity;
     @Inject
-    private ObjectMapper objectMapper;
-    @Inject
     private AggregationProductMapper productMapper;
     @Inject
     private AggregationCartMapper cartMapper;
@@ -41,6 +37,7 @@ public class AggregationService {
     private AggregationOrderMapper orderMapper;
     @Inject
     private AggregationPaymentMapper paymentMapper;
+
     /**
      * Returns the orders of the user identified by the JWT token.
      *
@@ -178,8 +175,8 @@ public class AggregationService {
     /**
      * Checkout the shopping cart for the user identified by the JWT token.
      *
-     * @param cart                     - the shopping cart with the list of products.
-     * @param authorizationHeaderValue - the JWT token of the user.
+     * @param cart                     the shopping cart with the list of products
+     * @param authorizationHeaderValue the JWT token of the user (Authorization header)
      */
     @POST
     @Path("checkout")
@@ -191,23 +188,19 @@ public class AggregationService {
 
         final Basket basket = cartMapper.toBasket(cart);
 
+        String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
+        LOGGER.info("Forwarding checkout to checkout-service for user=" + userName);
+
         try {
             CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(authorizationHeaderValue);
             checkoutServiceApi.initializeBasket(basket);
-
-            String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
-
-            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart)
-                    + " user=" + userName);
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE,
                     "Checkout service call failed, status=" + e.getCode()
                             + ", response=" + e.getResponseBody(), e);
-            throw new WebApplicationException("Checkout service error", Response.Status.BAD_GATEWAY);
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.WARNING, "Could not serialize cart for logging", e);
+
+            throw new WebApplicationException("Checkout service error", e, Response.Status.BAD_GATEWAY);
         }
     }
 
@@ -299,6 +292,7 @@ public class AggregationService {
     private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
         return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
     }
+
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
         ApiClient apiClient = new ApiClient();
         if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {

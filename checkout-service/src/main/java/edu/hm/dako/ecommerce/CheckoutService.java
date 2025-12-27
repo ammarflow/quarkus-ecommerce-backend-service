@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.CheckoutServiceApi;
+import edu.hm.dako.ecommerce.keycloak.KeycloakOidcClient;
 import edu.hm.dako.ecommerce.messaging.KafkaService;
 import edu.hm.dako.ecommerce.persistence.BasketEntity;
 import edu.hm.dako.ecommerce.persistence.BasketMapper;
@@ -22,7 +23,9 @@ import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -35,6 +38,15 @@ import java.util.logging.Logger;
 public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
+
+    @ConfigProperty(name = "checkout.payment-service.base-url")
+    private String paymentServiceBaseUrl;
+    
+    @ConfigProperty(name = "checkout.product-service.base-url")
+    private String productServiceBaseUrl;
+
+    @Inject
+    private KeycloakOidcClient keycloakOidcClient;
 
     @Inject
     private KafkaService kafkaService;
@@ -67,11 +79,11 @@ public class CheckoutService implements CheckoutServiceApi {
         LOGGER.info("initializeBasket for user=" + userId
                 + ", items=" + (basket.getBasketItems() != null ? basket.getBasketItems().size() : 0));
 
-        final Reservation reservation = reserveProductStock(basket, authorizationHeaderValue);
+        final Reservation reservation = reserveProductStock(basket);
 
         final double totalAmount = calculateTotalAmount(basket, reservation);
 
-        final Transaction transaction = performPayment(userId, totalAmount, authorizationHeaderValue);
+        final Transaction transaction = performPayment(userId, totalAmount);
 
         final BasketEntity entity = persistBasket(basket, userId, reservation, transaction, totalAmount);
 
@@ -124,15 +136,13 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Builds a reservation and calls Product Service with proper error mapping.
      *
-     * @param basket                   incoming Basket from the checkout request
-     * @param authorizationHeaderValue Authorization header (Bearer token)
+     * @param basket incoming Basket from the checkout request
      * @return Reservation returned by the Product Service
      */
-    private Reservation reserveProductStock(final Basket basket,
-                                            final String authorizationHeaderValue) {
+    private Reservation reserveProductStock(final Basket basket) {
 
         try {
-            ProductServiceApi productServiceApi = getProductServiceApi(authorizationHeaderValue);
+            ProductServiceApi productServiceApi = getProductServiceApi();
             Reservation reservation = createReservation(basket, productServiceApi);
 
             if (reservation == null || reservation.getReservationId() == null) {
@@ -204,20 +214,18 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Calls the Payment Service to create a transaction.
      *
-     * @param userId                   authenticated user id (from JWT)
-     * @param totalAmount              amount to be charged
-     * @param authorizationHeaderValue Authorization header (Bearer token)
+     * @param userId      authenticated user id (from JWT)
+     * @param totalAmount amount to be charged
      * @return created Transaction from the Payment Service
      */
     private Transaction performPayment(final UUID userId,
-                                       final double totalAmount,
-                                       final String authorizationHeaderValue) {
+                                       final double totalAmount) {
 
         try {
             Transaction transaction = new Transaction();
             transaction.setUserId(userId);
             transaction.setAmount(totalAmount);
-            return getPaymentServiceApi(authorizationHeaderValue).createTransaction(transaction);
+            return getPaymentServiceApi().createTransaction(transaction);
 
         } catch (ApiException e) {
             securityValidator.logUpstreamError("PaymentService.createTransaction", e);
@@ -371,40 +379,58 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Creates a PaymentServiceApi client.
+     * Creates a service access token using the client credentials grant.
      *
-     * @param authorizationHeaderValue Authorization header
-     * @return payment client
+     * @return the Authorization header value in the form "Bearer <token>"
      */
-    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
-        String paymentServiceBasePath = "http://localhost:8081/";
-        ApiClient apiClient = getApiClient(paymentServiceBasePath, authorizationHeaderValue);
+    private String getServiceToken() {
+        try {
+            String token = keycloakOidcClient.createClientToken();
+            return "Bearer " + token;
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
+            securityValidator.throwProblem(
+                    Response.Status.INTERNAL_SERVER_ERROR,
+                    "Service authentication failed",
+                    "Could not obtain client token from Keycloak"
+            );
+            return null;
+        }
+    }
+
+    /**
+     * Creates a client for the Payment Service.
+     *
+     * @return PaymentServiceApi client using a service token
+     */
+    private PaymentServiceApi getPaymentServiceApi() {
+        ApiClient apiClient = getApiClient(paymentServiceBaseUrl);
         return new PaymentServiceApi(apiClient);
     }
 
     /**
-     * Creates a ProductServiceApi client.
+     * Creates a client for the Product Service.
      *
-     * @param authorizationHeaderValue Authorization header
-     * @return product client
+     * @return ProductServiceApi client using a service token
      */
-    private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
-        String productServiceBasePath = "http://localhost:8082/";
-        ApiClient apiClient = getApiClient(productServiceBasePath, authorizationHeaderValue);
+    private ProductServiceApi getProductServiceApi() {
+        ApiClient apiClient = getApiClient(productServiceBaseUrl);
         return new ProductServiceApi(apiClient);
     }
 
     /**
-     * Configures an ApiClient with base path and Authorization header.
+     * Creates an ApiClient for a downstream service, using a service token.
      *
-     * @param basePath                 service base URL
-     * @param authorizationHeaderValue Authorization header
-     * @return configured ApiClient
+     * @param basePath base URL of the target service
+     * @return configured ApiClient instance
      */
-    private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
+    private ApiClient getApiClient(final String basePath) {
         ApiClient apiClient = new ApiClient();
-        apiClient.addDefaultHeader("Authorization", authorizationHeaderValue);
         apiClient.setBasePath(basePath);
+
+        String serviceToken = getServiceToken();
+        apiClient.addDefaultHeader("Authorization", serviceToken);
+
         return apiClient;
     }
 }
