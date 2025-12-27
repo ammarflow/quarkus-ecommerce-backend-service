@@ -63,6 +63,7 @@ paths:
           description: The ID of the order to cancel.
           schema:
             type: string
+            format: uuid
       responses:
         204:
           description: Order successfully cancelled (no content returned).
@@ -110,7 +111,7 @@ paths:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
 components:
   securitySchemes:
-    bearerAuth:
+    BearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
@@ -166,4 +167,4 @@ components:
         - price_per_item
         - product_id
 security:
-  - bearerAuth: []
+  - BearerAuth: []

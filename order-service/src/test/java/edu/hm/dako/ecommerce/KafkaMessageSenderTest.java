@@ -26,7 +26,6 @@ public class KafkaMessageSenderTest {
      */
     @Test
     public void testSendingMessage() throws Exception {
-        // Simulate sending a message from Checkout Service to Order Service
         String someData = "TestData";
         BasketEvent event = new BasketEvent();
         event.setBasketId(UUID.fromString("ca82e00e-fd23-48a6-9723-5cd63b6fd6db"));
@@ -42,3 +41,59 @@ public class KafkaMessageSenderTest {
     }
 
 }
+
+//package edu.hm.dako.ecommerce;
+//
+//import edu.hm.dako.checkout.model.BasketEvent;
+//import io.quarkus.test.junit.QuarkusTest;
+//import jakarta.inject.Inject;
+//import org.junit.jupiter.api.Assertions;
+//import org.junit.jupiter.api.Test;
+//
+//import java.util.UUID;
+//import java.util.concurrent.TimeUnit;
+//
+//import static org.awaitility.Awaitility.await;
+//
+///**
+// * Integration test to verify the flow from Kafka event to database persistence.
+// * Requires a running Kafka broker (provided automatically by Quarkus Dev Services).
+// */
+//@QuarkusTest
+//public class KafkaMessageSenderTest {
+//
+//    @Inject
+//    KafkaService kafkaService;
+//
+//    @Inject
+//    DBService dbService;
+//
+//    /**
+//     * Tests if an incoming BasketEvent correctly triggers order creation in the database.
+//     */
+//    @Test
+//    public void testOrderCreationFromKafkaEvent() throws Exception {
+//        // 1. Setup a unique basket ID for this test
+//        UUID testBasketId = UUID.randomUUID();
+//
+//        // 2. Prepare the BasketEvent as defined in checkout-openapi.yaml
+//        BasketEvent event = new BasketEvent();
+//        event.setBasketId(testBasketId);
+//        event.setEventType("BASKET_CREATED");
+//
+//        // 3. Publish the event via Kafka
+//        kafkaService.publishEvent(event);
+//
+//        // 4. Use Awaitility to wait for the asynchronous consumer to finish.
+//        // The OrderService will try to call the Checkout-Service via REST.
+//        // If the Checkout-Service is not running, this might fail unless mocked.
+//        await().atMost(10, TimeUnit.SECONDS).until(() -> {
+//            return dbService.existsByBasketId(testBasketId);
+//        });
+//
+//        // 5. Final validation
+//        OrderEntity createdOrder = dbService.findOrderByOrderId(testBasketId);
+//        Assertions.assertNotNull(createdOrder, "The order should be persisted in the database.");
+//        Assertions.assertEquals(testBasketId, createdOrder.getBasketId(), "Basket ID must match.");
+//    }
+//}

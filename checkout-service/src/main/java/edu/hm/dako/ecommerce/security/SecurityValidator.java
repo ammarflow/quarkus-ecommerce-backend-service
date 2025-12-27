@@ -83,7 +83,7 @@ public class SecurityValidator {
         } catch (IllegalArgumentException ex) {
             throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
                     "Token subject is not a valid UUID");
-            return null; // wird in der Praxis nie erreicht
+            return null;
         }
     }
 

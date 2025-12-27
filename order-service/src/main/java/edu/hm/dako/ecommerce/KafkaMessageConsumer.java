@@ -1,21 +1,22 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import edu.hm.dako.ApiClient;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
+import edu.hm.dako.checkout.model.BasketEvent;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 
-import java.util.UUID;
+import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Consumes messages from the Kafka messaging system to process new orders asynchronously.
+ * Consumes Kafka events from the Checkout Service and initiates order processing.
  */
 @ApplicationScoped
 public class KafkaMessageConsumer {
@@ -23,107 +24,54 @@ public class KafkaMessageConsumer {
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
     @Inject
-    private OrderService orderService;
+    OrderService orderService;
 
     @Inject
-    private KeycloakOidcClient keycloakOidcClient;
+    KeycloakOidcClient keycloakOidcClient;
 
     @Inject
-    private ObjectMapper objectMapper;
-
-    private final CheckoutServiceApi checkoutServiceApi;
+    ObjectMapper objectMapper;
 
     /**
-     * Constructor for dependency injection.
-     * Initializes the REST client for the checkout service.
+     * Processes incoming basket events.
+     * Extracts the basket ID and fetches full details via REST.
      *
-     * @param apiClientsFactory The factory used to create API clients for external service communication.
-     */
-    @Inject
-    public KafkaMessageConsumer(final ApiClientsFactory apiClientsFactory) {
-        this.checkoutServiceApi = new CheckoutServiceApi(apiClientsFactory.getApiClient(
-                "http://localhost:8083"));
-    }
-
-    /**
-     * Processes incoming Kafka messages containing a Basket ID.
-     *
-     * @param messageData The raw message payload, expected to be a UUID string representing the basket ID.
+     * @param messageData The JSON string containing the BasketEvent.
      */
     @Blocking
     @Incoming("orders")
     @Transactional
     public void process(final String messageData) {
-        String rawId = messageData.replace("\"", "");
-        UUID basketId;
         try {
-            basketId = UUID.fromString(rawId);
-        } catch (IllegalArgumentException e) {
-            LOGGER.log(Level.SEVERE, "Received invalid UUID format in Kafka message: {0}", rawId);
-            return;
-        }
+            BasketEvent basketEvent = objectMapper.readValue(messageData, BasketEvent.class);
 
-        try {
-            LOGGER.info("MOCK Basket Daten für Basket-ID: " + basketId);
+            if (basketEvent == null || basketEvent.getBasketId() == null) {
+                LOGGER.warning("Received invalid or null BasketEvent.");
+                return;
+            }
 
-            Basket basket = mockGetBasket(basketId);
+            String serviceToken = fetchServiceToken();
+            CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(serviceToken);
 
-            /*
-            String serviceToken = keycloakOidcClient.createToken("order-service", "orderservice");
-            java.util.Map<String, String> headers = new java.util.HashMap<>();
-            headers.put("Authorization", "Bearer " + serviceToken);
-            Basket basket = checkoutServiceApi.getBasket(basketId, headers);
-            */
+            Basket basket = checkoutServiceApi.getBasket(basketEvent.getBasketId());
 
             if (basket != null) {
                 orderService.handleNewOrder(basket);
             }
 
-        } catch (JsonProcessingException | IllegalArgumentException e) {
-            LOGGER.log(Level.SEVERE, "Failed to process order creation for basket ID: " + basketId, e);
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "Error while processing Kafka message: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Erstellt ein vollständiges Mock-Basket-Objekt per JSON.
-     * Dies umgeht das Problem fehlender Setter bei readOnly-Feldern in der generierten Klasse.
-     * Die Backslashes am Ende der Zeilen im Text Block verhindern echte Zeilenumbrüche,
-     * um den 'VA_FORMAT_STRING_USES_NEWLINE' Fehler zu beheben.
-     *
-     * @param basketId The UUID of the basket to mock.
-     * @return A populated Basket object or null if parsing fails.
-     * @throws JsonProcessingException If the mock JSON string is malformed.
-     */
-    private Basket mockGetBasket(final UUID basketId) throws JsonProcessingException {
-        String jsonMock = """
-                { \
-                  "basket_id": "%s", \
-                  "user_id": "%s", \
-                  "total_price": 119.98, \
-                  "payment_id": "%s", \
-                  "reservation_id": "%s", \
-                  "basket_items": [ \
-                    { \
-                      "amount": 2, \
-                      "product": { \
-                        "product_id": "%s", \
-                        "name": "Test DogFood", \
-                        "price": 59.99, \
-                        "product_type": "FOOD", \
-                        "short_desc": "Lecker Futter", \
-                        "description": "Sehr leckeres Hundefutter für Hunde." \
-                      } \
-                    } \
-                  ] \
-                } \
-                """.formatted(
-                basketId.toString(),
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                UUID.randomUUID()
-        );
+    private String fetchServiceToken() throws IOException {
+        return "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
+    }
 
-        return objectMapper.readValue(jsonMock, Basket.class);
+    private CheckoutServiceApi getCheckoutServiceApi(final String token) {
+        ApiClient apiClient = new ApiClient();
+        apiClient.setBasePath("http://localhost:8083");
+        apiClient.addDefaultHeader("Authorization", token);
+        return new CheckoutServiceApi(apiClient);
     }
 }

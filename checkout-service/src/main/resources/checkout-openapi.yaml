@@ -45,7 +45,9 @@ paths:
               schema:
                 $ref: 'https://opensource.zalando.com/restful-api-guidelines/models/problem-1.0.1.yaml#/Problem'
         409:
-          description: Product reservation failed (e.g. insufficient stock reported by Product Service).
+          description: >
+            Business conflict during checkout
+            (e.g. insufficient product stock or not enough payment credits).
           content:
             application/problem+json:
               schema:

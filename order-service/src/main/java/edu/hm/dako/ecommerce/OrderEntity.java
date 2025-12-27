@@ -15,44 +15,29 @@ import java.util.UUID;
 public class OrderEntity {
 
     @Id
-    @SequenceGenerator(name = "orderSeq", sequenceName = "order_id_seq", allocationSize = 1, initialValue = 1)
-    @GeneratedValue(generator = "orderSeq")
-    private UUID id;
-
-    @Column(nullable = false, unique = true)
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "order_id")
     private UUID orderId;
 
-    @Column(nullable = false)
+    @Column(name = "user_id", nullable = false)
     private UUID userId;
+
+    @Column(name = "basket_id", nullable = false, unique = true)
+    private UUID basketId;
 
     private double orderTotalPrice;
     private UUID paymentId;
+    private UUID reservationId;
 
-    @Column(nullable = false, unique = true)
-    private UUID basketId;
-
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "order_reservation_ids", joinColumns = @JoinColumn(name = "order_id"))
-    @Column(name = "reservation_id")
-    private List<UUID> reservationIds = new ArrayList<>();
-
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItemEntity> items = new ArrayList<>();
-
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(final UUID id) {
-        this.id = id;
-    }
 
     public UUID getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(final UUID orderID) {
-        this.orderId = orderID;
+    public void setOrderId(final UUID orderId) {
+        this.orderId = orderId;
     }
 
     public UUID getUserId() {
@@ -87,12 +72,12 @@ public class OrderEntity {
         this.basketId = basketId;
     }
 
-    public List<UUID> getReservationIds() {
-        return reservationIds;
+    public UUID getReservationId() {
+        return reservationId;
     }
 
-    public void setReservationIds(final List<UUID> reservationIds) {
-        this.reservationIds = reservationIds;
+    public void setReservationId(final UUID reservationId) {
+        this.reservationId = reservationId;
     }
 
     public List<OrderItemEntity> getItems() {
