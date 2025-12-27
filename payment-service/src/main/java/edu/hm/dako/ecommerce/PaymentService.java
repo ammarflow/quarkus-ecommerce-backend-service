@@ -127,6 +127,7 @@ public class PaymentService implements PaymentServiceApi {
         }
 
         String targetUserId = transaction.getUserId().toString();
+
         double amount = transaction.getAmount();
 
         UserCreditEntity credit = dbService.getUserCredit(targetUserId);
@@ -242,7 +243,6 @@ public class PaymentService implements PaymentServiceApi {
         LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
 
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_CUSTOMER);
 
         TransactionEntity entity = dbService.getTransaction(transactionId.toString());
         if (entity == null) {
@@ -250,8 +250,11 @@ public class PaymentService implements PaymentServiceApi {
             return null;
         }
 
-        if (!entity.getUserId().equals(securityValidator.getUserIdFromToken())) {
-            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Not your transaction.");
+        boolean isAdmin = securityValidator.hasRole(ROLE_ADMIN);
+        boolean isOwner = entity.getUserId().equals(securityValidator.getUserIdFromToken());
+
+        if (!isAdmin && !isOwner) {
+            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No permission to update this transaction.");
         }
 
         if (transaction != null && transaction.getOrderId() != null) {
