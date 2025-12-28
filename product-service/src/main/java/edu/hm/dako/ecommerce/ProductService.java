@@ -169,11 +169,13 @@ public class ProductService implements ProductServiceApi {
 
         String priceText = String.valueOf(product.getPrice());
         int dotIndex = priceText.indexOf('.');
+
         if (dotIndex != -1) {
             int decimals = priceText.length() - dotIndex - 1;
             if (decimals > 2) {
                 utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Price", "Price must not have more than 2 decimal places");
             }
+        }
 
         if (product.getStock() == null || product.getStock() < 0) {
             utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Stock", "Stock cannot be negative");
