@@ -1,4 +1,4 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.persistence;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;

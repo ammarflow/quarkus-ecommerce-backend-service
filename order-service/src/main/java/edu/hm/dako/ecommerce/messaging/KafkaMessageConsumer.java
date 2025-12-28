@@ -1,4 +1,4 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.messaging;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,7 +7,10 @@ import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.checkout.model.BasketEvent;
+import edu.hm.dako.ecommerce.keycloak.KeycloakOidcClient;
+import edu.hm.dako.ecommerce.OrderService;
 import io.smallrye.reactive.messaging.annotations.Blocking;
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -28,7 +31,7 @@ public class KafkaMessageConsumer {
     private static final Logger LOGGER = Logger.getLogger(KafkaMessageConsumer.class.getName());
 
     @Inject
-    OrderService orderService;
+    private OrderService orderService;
 
     @Inject
     KeycloakOidcClient keycloakOidcClient;
@@ -38,9 +41,15 @@ public class KafkaMessageConsumer {
 
     private CheckoutServiceApi checkoutServiceApi;
 
-    @Inject
-    public KafkaMessageConsumer(final ApiClientsFactory apiClientsFactory) {
-        this.checkoutServiceApi = new CheckoutServiceApi(apiClientsFactory.getApiClient("http://localhost:8083"));
+    /**
+     * Initializes the API client for the Checkout Service.
+     * Replaces the need for an external ApiClientsFactory.
+     */
+    @PostConstruct
+    public void init() {
+        ApiClient client = new ApiClient();
+        client.setBasePath("http://localhost:8083");
+        this.checkoutServiceApi = new CheckoutServiceApi(client);
     }
 
     /**
@@ -76,11 +85,18 @@ public class KafkaMessageConsumer {
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Failed to parse Kafka JSON", e);
         } catch (IOException | ApiException e) {
+            LOGGER.log(Level.SEVERE, "Error during message processing: " + e.getMessage(), e);
             throw new RuntimeException(e);
         }
     }
 
+    /**
+     * Fetches the raw access token for the order-service service account.
+     *
+     * @return The raw JWT token string (without "Bearer " prefix).
+     * @throws IOException If the Keycloak client fails.
+     */
     private String fetchServiceToken() throws IOException {
-        return "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
+        return keycloakOidcClient.createClientToken();
     }
 }

@@ -1,4 +1,4 @@
-package edu.hm.dako.ecommerce;
+package edu.hm.dako.ecommerce.persistence;
 
 import edu.hm.dako.checkout.model.Basket;
 import edu.hm.dako.checkout.model.BasketItem;
