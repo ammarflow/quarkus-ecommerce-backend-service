@@ -97,6 +97,6 @@ public class KafkaMessageConsumer {
      * @throws IOException If the Keycloak client fails.
      */
     private String fetchServiceToken() throws IOException {
-        return keycloakOidcClient.createToken("order-service", "order-service");
+        return keycloakOidcClient.createClientToken();
     }
 }

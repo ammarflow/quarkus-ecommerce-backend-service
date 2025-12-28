@@ -21,6 +21,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -61,7 +62,7 @@ public class OrderService implements OrderServiceApi {
 
         try {
             OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
-            String token = "Bearer " + keycloakOidcClient.createToken("order-service", "order-service");
+            String token = "Bearer " + keycloakOidcClient.createClientToken();
 
             Reservation updateStatus = new Reservation();
             updateStatus.setStatus("CONFIRMED");
@@ -70,7 +71,7 @@ public class OrderService implements OrderServiceApi {
                 getProductServiceApi(token).confirmReservation(
                         basket.getReservationId(),
                         updateStatus,
-                        null
+                        new HashMap<>()
                 );
             }
 
@@ -95,7 +96,7 @@ public class OrderService implements OrderServiceApi {
 
     @Override
     public void cancelOrder(UUID orderId, String authorizationHeaderValue) {
-        securityValidator.verifyUserIsLoggedIn();
+        securityValidator.validateToken(authorizationHeaderValue);
         UUID userId = securityValidator.getUserId();
 
         OrderEntity entity = dbService.findOrderByOrderId(orderId);
@@ -111,7 +112,7 @@ public class OrderService implements OrderServiceApi {
         }
 
         try {
-            String serviceTokenRaw = keycloakOidcClient.createToken("order-service", "order-service");
+            String serviceTokenRaw = keycloakOidcClient.createClientToken();
             String serviceToken = "Bearer " + serviceTokenRaw;
 
             if (entity.getReservationId() != null) {
@@ -140,7 +141,7 @@ public class OrderService implements OrderServiceApi {
 
     @Override
     public GetOrders200Response getOrders(final String authorizationHeaderValue) {
-        securityValidator.verifyUserIsLoggedIn();
+        securityValidator.validateToken(authorizationHeaderValue);
         UUID userId = securityValidator.getUserId();
 
         List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
