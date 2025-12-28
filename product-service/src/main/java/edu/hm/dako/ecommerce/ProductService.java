@@ -146,7 +146,6 @@ public class ProductService implements ProductServiceApi {
         List<ReservationEntity> pendingReservations = dbService.getPendingReservations();
 
         for (ReservationEntity reservation : pendingReservations) {
-
             if (reservation.getCreationTimestamp().isBefore(expirationLimit)) {
 
                 LOGGER.info("Scheduler: Found expired reservation " + reservation.getId());
@@ -163,9 +162,19 @@ public class ProductService implements ProductServiceApi {
         if (product == null) {
             utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Body", "Product body is missing");
         }
+
         if (product.getPrice() == null || product.getPrice() < 0) {
             utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Price", "Price cannot be negative");
         }
+
+        String priceText = String.valueOf(product.getPrice());
+        int dotIndex = priceText.indexOf('.');
+        if (dotIndex != -1) {
+            int decimals = priceText.length() - dotIndex - 1;
+            if (decimals > 2) {
+                utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Price", "Price must not have more than 2 decimal places");
+            }
+
         if (product.getStock() == null || product.getStock() < 0) {
             utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Stock", "Stock cannot be negative");
         }
