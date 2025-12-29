@@ -9,12 +9,15 @@ import jakarta.ws.rs.core.Response;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Logger;
 
 /**
  * Maps the frontend Cart model to the Checkout service Basket model.
  */
 @ApplicationScoped
 public class AggregationCartMapper {
+
+    private static final Logger LOGGER = Logger.getLogger(AggregationCartMapper.class.getName());
 
     /**
      * Converts a Cart (frontend model) into a Basket (checkout-openapi model).
@@ -25,7 +28,7 @@ public class AggregationCartMapper {
      * </p>
      *
      * @param cart the incoming cart from the frontend
-     * @return Basket Model for the Checkout service
+     * @return Basket model for the Checkout service
      * @throws WebApplicationException with 400 if the cart is invalid
      */
     public Basket toBasket(final Cart cart) {
@@ -41,8 +44,13 @@ public class AggregationCartMapper {
             if (cartItem == null) {
                 throw new WebApplicationException("Cart contains null item", Response.Status.BAD_REQUEST);
             }
+            if (cartItem.getProduct() == null) {
+                throw new WebApplicationException("Cart item is missing product", Response.Status.BAD_REQUEST);
+            }
 
-            final String id = cartItem.getId();
+            final String id = cartItem.getProduct().getId();
+            LOGGER.info("cartItem: productId=" + id + ", amount=" + cartItem.getAmount());
+
             if (id == null || id.isBlank()) {
                 throw new WebApplicationException("Missing product id in cart item", Response.Status.BAD_REQUEST);
             }
@@ -54,6 +62,7 @@ public class AggregationCartMapper {
             try {
                 productId = UUID.fromString(id.trim());
             } catch (IllegalArgumentException e) {
+                LOGGER.warning("[AGG] Invalid product id received: '" + id + "'");
                 throw new WebApplicationException("product id is not a valid UUID", Response.Status.BAD_REQUEST);
             }
 

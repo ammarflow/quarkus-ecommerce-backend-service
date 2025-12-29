@@ -244,9 +244,14 @@ public class BasketMapper {
     private Map<UUID, ReservationItem> buildReservationIndex(final Reservation reservation) {
         Objects.requireNonNull(reservation, "reservation must not be null");
 
+        final List<ReservationItem> items = reservation.getItems();
+        if (items.isEmpty()) {
+            throw new IllegalStateException("reservation.items must not be empty");
+        }
+
         Map<UUID, ReservationItem> index = new HashMap<>();
 
-        for (ReservationItem item : reservation.getItems()) {
+        for (ReservationItem item : items) {
             if (item == null) {
                 continue;
             }

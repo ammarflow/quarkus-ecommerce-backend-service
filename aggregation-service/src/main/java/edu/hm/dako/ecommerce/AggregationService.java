@@ -1,7 +1,5 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
@@ -31,8 +29,6 @@ public class AggregationService {
     private static final String BEARER_PREFIX = "Bearer ";
     @Inject
     private SecurityIdentity identity;
-    @Inject
-    private ObjectMapper objectMapper;
     @Inject
     private AggregationProductMapper productMapper;
     @Inject
@@ -67,11 +63,9 @@ public class AggregationService {
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
-            throw new WebApplicationException("Order Service API Error", Response.Status.BAD_GATEWAY);
-        } catch (ProcessingException e) {
+            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);        } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
-        }
+            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);        }
     }
 
     /**
@@ -97,7 +91,7 @@ public class AggregationService {
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Failed to cancel order: " + e.getCode(), e);
-            throw new WebApplicationException("Could not cancel order: " + e.getMessage(),
+            throw new WebApplicationException("Could not cancel order: " + e.getMessage(), e,
                     Response.Status.fromStatusCode(e.getCode()));
         } catch (IllegalArgumentException e) {
             throw new WebApplicationException("Invalid UUID format", Response.Status.BAD_REQUEST);
@@ -178,33 +172,32 @@ public class AggregationService {
     /**
      * Checkout the shopping cart for the user identified by the JWT token.
      *
-     * @param cart                     - the shopping cart with the list of products.
-     * @param authorizationHeaderValue - the JWT token of the user.
+     * @param cart                     the shopping cart with the list of products
+     * @param authorizationHeaderValue the JWT token of the user (Authorization header)
      */
     @POST
     @Path("checkout")
-    public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
+    public void checkout(final Cart cart,
+                         @HeaderParam("Authorization") final String authorizationHeaderValue) {
+
+        LOGGER.info("Received checkout call");
         validateToken(authorizationHeaderValue);
 
         final Basket basket = cartMapper.toBasket(cart);
+
+        String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
+        LOGGER.info("Forwarding checkout to checkout-service for user=" + userName);
 
         try {
             CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(authorizationHeaderValue);
             checkoutServiceApi.initializeBasket(basket);
 
-            String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
-
-            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart)
-                    + " user=" + userName);
-
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE,
                     "Checkout service call failed, status=" + e.getCode()
                             + ", response=" + e.getResponseBody(), e);
-            throw new WebApplicationException("Checkout service error", Response.Status.BAD_GATEWAY);
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.WARNING, "Could not serialize cart for logging", e);
+
+            throw new WebApplicationException("Checkout service error", e, Response.Status.BAD_GATEWAY);
         }
     }
 
