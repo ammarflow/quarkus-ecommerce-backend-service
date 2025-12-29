@@ -12,7 +12,6 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import security.SecurityValidator;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -28,6 +27,7 @@ public class PaymentService implements PaymentServiceApi {
 
     private static final String ROLE_ADMIN = "webshopadmin";
     private static final String ROLE_CHECKOUT_SERVICE = "checkout-service";
+    private static final String ROLE_ORDER_SERVICE = "order-service";
     private static final String ROLE_CUSTOMER = "user";
 
     @Inject
@@ -35,6 +35,16 @@ public class PaymentService implements PaymentServiceApi {
 
     @Inject
     private SecurityValidator securityValidator;
+
+    /**
+     * Rounds a currency value to exactly two decimal places.
+     *
+     * @param value The raw double value.
+     * @return Rounded value.
+     */
+    private double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
 
     /**
      * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
@@ -59,18 +69,14 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Cancels an existing transaction and performs a refund of the credits.
-     * This method implements the compensation logic for Phase 3. It ensures that
-     * the transaction is marked as CANCELLED and the previously reserved or
-     * deducted amount is added back to the user's credit balance.
+     * Cancels an existing transaction and refunds the deducted amount to the user's credit balance.
+     * Marks the transaction status as CANCELLED.
      * <p>
-     * Access is restricted to users with the Admin role.
+     * Access: Restricted to Admins.
      * </p>
      *
-     * @param transactionId            The unique identifier (UUID) of the transaction to cancel.
-     * @param authorizationHeaderValue The JWT Bearer token for authentication and admin authorization.
-     * @throws WebApplicationException with 404 if the transaction is unknown,
-     * or 403 if the user lacks admin permissions.
+     * @param transactionId            The UUID of the transaction to cancel.
+     * @param authorizationHeaderValue JWT Bearer token.
      */
     @Override
     public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
@@ -92,12 +98,10 @@ public class PaymentService implements PaymentServiceApi {
         UserCreditEntity creditEntity = dbService.getUserCredit(transactionEntity.getUserId());
 
         if (creditEntity != null) {
-            double newBalance = creditEntity.getBalance() + transactionEntity.getAmount();
+            double newBalance = round(creditEntity.getBalance() + transactionEntity.getAmount());
             creditEntity.setBalance(newBalance);
             dbService.updateUserCredit(creditEntity);
             LOGGER.info("Refunded " + transactionEntity.getAmount() + " to user " + transactionEntity.getUserId());
-        } else {
-            LOGGER.warning("User account not found for refund. Transaction marked cancelled anyway.");
         }
 
         transactionEntity.setStatus("CANCELLED");
@@ -105,14 +109,15 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Creates a new payment transaction.
-     * This method is called by the Checkout-Service (Phase: PREPARE).
-     * It validates that the caller is the Checkout-Service and that the specified
-     * user has sufficient credits.
+     * Creates a new payment transaction and deducts the amount from the user's balance.
+     * This represents the PREPARE phase of the checkout process.
+     * <p>
+     * Access: Restricted to the Checkout-Service.
+     * </p>
      *
-     * @param transaction              The transaction details including the user ID and amount.
-     * @param authorizationHeaderValue The JWT Bearer token of the Checkout-Service.
-     * @return The created Transaction object with its initial status.
+     * @param transaction              Transaction details (userId, amount).
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return The created Transaction object with status PENDING.
      */
     @Override
     public Transaction createTransaction(final Transaction transaction, final String authorizationHeaderValue) {
@@ -122,13 +127,12 @@ public class PaymentService implements PaymentServiceApi {
         securityValidator.ensureUserHasRole(ROLE_CHECKOUT_SERVICE);
 
         if (transaction == null || transaction.getAmount() == null || transaction.getUserId() == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Transaction data or user ID is missing.");
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Missing data.");
             return null;
         }
 
         String targetUserId = transaction.getUserId().toString();
-
-        double amount = transaction.getAmount();
+        double amount = round(transaction.getAmount());
 
         UserCreditEntity credit = dbService.getUserCredit(targetUserId);
 
@@ -137,69 +141,56 @@ public class PaymentService implements PaymentServiceApi {
             return null;
         }
 
-        credit.setBalance(credit.getBalance() - amount);
+        credit.setBalance(round(credit.getBalance() - amount));
         dbService.updateUserCredit(credit);
 
-        String newTransactionId = UUID.randomUUID().toString();
         TransactionEntity entity = new TransactionEntity();
-        entity.setTransactionId(newTransactionId);
+        entity.setTransactionId(UUID.randomUUID().toString());
         entity.setUserId(targetUserId);
         entity.setAmount(amount);
         entity.setStatus("PENDING");
-        entity.setOrderId(null);
 
         dbService.saveTransaction(entity);
-
         return mapEntityToDto(entity);
     }
 
     /**
-     * Retrieves the balance information.
-     * Admins receive the total shop revenue and all transactions.
-     * Customers receive their own current credit balance.
+     * Provides financial balance reports. Admins see the shop's total revenue
+     * and all transactions. Customers see their own current balance.
      *
-     * @param authorizationHeaderValue The JWT Bearer token of the caller.
-     * @return A Balance object containing the relevant financial data.
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return Balance object with total and transaction list.
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
         LOGGER.info("getBalance called");
-
         securityValidator.validateToken(authorizationHeaderValue);
 
         if (securityValidator.hasRole(ROLE_ADMIN)) {
             LOGGER.info("Admin Access: Returning total webshop revenue.");
-
-            Double totalRevenue = dbService.getTotalRevenue();
-
-            List<TransactionEntity> entities = dbService.getAllTransactions();
-
             Balance adminBalance = new Balance();
-            adminBalance.setTotal(totalRevenue);
-            adminBalance.setTransactions(entities.stream()
-                    .map(this::mapEntityToDto)
-                    .collect(Collectors.toList()));
-
+            adminBalance.setTotal(round(dbService.getTotalRevenue()));
+            adminBalance.setTransactions(dbService.getAllTransactions().stream()
+                    .map(this::mapEntityToDto).collect(Collectors.toList()));
             return adminBalance;
         }
 
         if (securityValidator.hasRole(ROLE_CUSTOMER)) {
             String userId = securityValidator.getUserIdFromToken();
             LOGGER.info("Customer Access: Fetching balance for user: " + userId);
-
             return dbService.getBalanceForUser(userId);
         }
 
-        throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No valid role found to access balance.");
+        throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No valid role.");
         return null;
     }
 
     /**
-     * Handles the Keycloak Webhook for user registration.
-     * Initializes the user's credit balance internally since Keycloak does not send credit information.
+     * Processes user registration webhooks from Keycloak.
+     * Initializes a user's credit balance with 1000.0 credits if they do not exist.
      *
-     * @param userRegistration         The payload sent by Keycloak (containing userId, email, etc.).
-     * @param authorizationHeaderValue The authorization header (optional validation).
+     * @param userRegistration         Payload containing user details.
+     * @param authorizationHeaderValue JWT Bearer token.
      */
     @Override
     public void keycloakWebhook(final UserRegistration userRegistration, final String authorizationHeaderValue) {
@@ -223,38 +214,37 @@ public class PaymentService implements PaymentServiceApi {
             return;
         }
 
-        double initialCredits = 1000.0;
+        double initialCredits = round(1000.0);
 
         dbService.createUserAccount(userId, initialCredits);
         LOGGER.info("Initialized account for user " + userId + " with " + initialCredits + " credits.");
     }
 
     /**
-     * Updates an existing transaction, typically to set the order ID and status to PAID.
-     * Called by the Order-Service during the COMMIT phase.
+     * Finalizes a pending transaction by setting the order ID and marking it as PAID.
+     * Represents the COMMIT phase of the checkout process.
+     * <p>
+     * Access: Restricted to Order-Service or Admins.
+     * </p>
      *
-     * @param transactionId            The ID of the transaction to update.
-     * @param transaction              The updated transaction data (contains orderId).
-     * @param authorizationHeaderValue The JWT Bearer token.
-     * @return The updated Transaction DTO.
+     * @param transactionId            The UUID of the transaction to finalize.
+     * @param transaction              Payload containing the orderId.
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return Updated Transaction DTO.
      */
     @Override
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
         LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
-
         securityValidator.validateToken(authorizationHeaderValue);
+
+        if (!securityValidator.hasRole(ROLE_ORDER_SERVICE) && !securityValidator.hasRole(ROLE_ADMIN)) {
+            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Unauthorized service.");
+        }
 
         TransactionEntity entity = dbService.getTransaction(transactionId.toString());
         if (entity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
             return null;
-        }
-
-        boolean isAdmin = securityValidator.hasRole(ROLE_ADMIN);
-        boolean isOwner = entity.getUserId().equals(securityValidator.getUserIdFromToken());
-
-        if (!isAdmin && !isOwner) {
-            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No permission to update this transaction.");
         }
 
         if (transaction != null && transaction.getOrderId() != null) {
@@ -267,24 +257,18 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Maps a database TransactionEntity to a Transaction DTO.
-     * * @param entity The persistence entity.
+     * Maps a database entity to an API DTO. Ensures all amounts are rounded.
+     *
+     * @param entity The persistence entity.
      * @return The DTO for API responses.
      */
     private Transaction mapEntityToDto(TransactionEntity entity) {
         Transaction dto = new Transaction();
-        if (entity.getTransactionId() != null) {
-            dto.setTransactionId(UUID.fromString(entity.getTransactionId()));
-        }
-        if (entity.getUserId() != null) {
-            dto.setUserId(UUID.fromString(entity.getUserId()));
-        }
-        dto.setAmount(entity.getAmount());
+        dto.setTransactionId(UUID.fromString(entity.getTransactionId()));
+        dto.setUserId(UUID.fromString(entity.getUserId()));
+        dto.setAmount(round(entity.getAmount()));
         dto.setStatus(entity.getStatus());
-
-        if (entity.getOrderId() != null) {
-            dto.setOrderId(UUID.fromString(entity.getOrderId()));
-        }
+        if (entity.getOrderId() != null) dto.setOrderId(UUID.fromString(entity.getOrderId()));
         return dto;
     }
 }
