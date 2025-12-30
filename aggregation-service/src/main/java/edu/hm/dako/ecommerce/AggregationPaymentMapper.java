@@ -12,6 +12,20 @@ import java.util.List;
 public class AggregationPaymentMapper {
 
     /**
+     * Safely rounds a Double value to two decimal places.
+     * Prevents NullPointerExceptions by checking for null before unboxing.
+     *
+     * @param value The value to round (can be null).
+     * @return Rounded double or 0.0 if input was null.
+     */
+    private double round(Double value) {
+        if (value == null) {
+            return 0.0;
+        }
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    /**
      * Maps the balance model from the payment client to the local frontend model.
      *
      * @param clientBalance The balance object received from the Payment Service.
@@ -23,7 +37,7 @@ public class AggregationPaymentMapper {
         }
 
         final Balance balance = new Balance();
-        balance.setTotal(clientBalance.getTotal() != null ? clientBalance.getTotal() : 0.0);
+        balance.setTotal(round(clientBalance.getTotal()));
 
         final List<Transaction> localTransactions = new ArrayList<>();
         if (clientBalance.getTransactions() != null) {
@@ -45,7 +59,7 @@ public class AggregationPaymentMapper {
         final Transaction localTx = new Transaction();
         localTx.setOrderId(1);
         localTx.setCustomerId(clientTx.getUserId().toString());
-        localTx.setRevenue(clientTx.getAmount());
+        localTx.setRevenue(round(clientTx.getAmount()));
         return localTx;
     }
 }
