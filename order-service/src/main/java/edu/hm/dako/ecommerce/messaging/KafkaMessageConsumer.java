@@ -75,6 +75,7 @@ public class KafkaMessageConsumer {
             LOGGER.info("Processing Basket ID: " + basketId);
 
             String serviceToken = fetchServiceToken();
+            LOGGER.info("SERVICE TOKEN (debug): " + serviceToken);
             Map<String, String> headers = Map.of("Authorization", "Bearer " + serviceToken);
 
             Basket basket = checkoutServiceApi.getBasket(basketId, headers);

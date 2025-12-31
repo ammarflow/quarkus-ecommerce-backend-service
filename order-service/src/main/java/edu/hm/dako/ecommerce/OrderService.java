@@ -63,6 +63,7 @@ public class OrderService implements OrderServiceApi {
         try {
             OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
             String token = "Bearer " + keycloakOidcClient.createClientToken();
+            LOGGER.info("SERVICE TOKEN (debug): " + token);
 
             Reservation updateStatus = new Reservation();
             updateStatus.setStatus("CONFIRMED");
