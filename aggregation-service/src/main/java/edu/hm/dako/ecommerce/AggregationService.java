@@ -63,9 +63,11 @@ public class AggregationService {
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
-            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);        } catch (ProcessingException e) {
+            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);
+        } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);        }
+            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
+        }
     }
 
     /**
@@ -268,6 +270,10 @@ public class AggregationService {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 
+    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
+        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
+    }
+
     private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
         String productServiceUrl = "http://localhost:8082";
         ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
@@ -282,10 +288,6 @@ public class AggregationService {
 
     private OrderServiceApi getOrderServiceApi(final String authorizationHeaderValue) {
         return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
-    }
-
-    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
-        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
     }
 
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
