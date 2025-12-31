@@ -272,8 +272,8 @@ public class CheckoutService implements CheckoutServiceApi {
             dbService.createBasket(entity);
             return entity;
 
-        } catch (PersistenceException ex) {
-            LOGGER.log(Level.SEVERE, "Persisting basket failed", ex);
+        } catch (PersistenceException e) {
+            LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Persistence failed",

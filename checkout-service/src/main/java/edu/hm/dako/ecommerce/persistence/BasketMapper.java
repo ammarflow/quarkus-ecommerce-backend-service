@@ -66,18 +66,18 @@ public class BasketMapper {
                             "Reservation snapshot missing name/price for product_id " + productId);
                 }
 
-                BasketItemEntity entityItem = new BasketItemEntity();
-                entityItem.setBasketItemId(UUID.randomUUID());
-                entityItem.setProductId(productId);
-                entityItem.setAmount(basketItem.getAmount());
+                BasketItemEntity basketItemEntity = new BasketItemEntity();
+                basketItemEntity.setBasketItemId(UUID.randomUUID());
+                basketItemEntity.setProductId(productId);
+                basketItemEntity.setAmount(basketItem.getAmount());
 
-                entityItem.setName(resItem.getName());
-                entityItem.setPrice(resItem.getPrice());
-                entityItem.setShortDesc(resItem.getShortDescription());
-                entityItem.setDescription(resItem.getDescription());
-                entityItem.setProductType(resItem.getProductType());
+                basketItemEntity.setName(resItem.getName());
+                basketItemEntity.setPrice(resItem.getPrice());
+                basketItemEntity.setShortDesc(resItem.getShortDescription());
+                basketItemEntity.setDescription(resItem.getDescription());
+                basketItemEntity.setProductType(resItem.getProductType());
 
-                itemEntities.add(entityItem);
+                itemEntities.add(basketItemEntity);
             }
         }
 
