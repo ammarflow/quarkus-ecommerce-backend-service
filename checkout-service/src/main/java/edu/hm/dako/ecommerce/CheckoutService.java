@@ -381,7 +381,7 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Creates a service access token using the client credentials grant.
      *
-     * @return the Authorization header value in the form "Bearer <token>"
+     * @return the Authorization header value in the form "Bearer {@code token}"
      */
     private String getServiceToken() {
         try {

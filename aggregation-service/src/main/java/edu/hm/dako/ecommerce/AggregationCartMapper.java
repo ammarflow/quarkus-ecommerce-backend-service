@@ -49,7 +49,7 @@ public class AggregationCartMapper {
             }
 
             final String id = cartItem.getProduct().getId();
-            LOGGER.info("cartItem: productId=" + id + ", amount=" + cartItem.getAmount());
+            LOGGER.info("[AGG] cartItem productId=" + id);
 
             if (id == null || id.isBlank()) {
                 throw new WebApplicationException("Missing product id in cart item", Response.Status.BAD_REQUEST);

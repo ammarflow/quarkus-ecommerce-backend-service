@@ -27,23 +27,26 @@ public class DBService {
     private EntityManager em;
 
     /**
-     * Calculates the total revenue of the webshop by summing all transaction amounts.
-     * Uses a direct JPQL query for performance.
+     * Calculates the total revenue of the webshop by summing the amounts of all successful transactions.
+     * Only transactions with the status 'PAID' are included. Cancelled or pending transactions are ignored.
+     * The result is rounded to two decimal places.
      *
-     * @return The sum of all transaction amounts, or 0.0 if no transactions exist.
+     * @return The sum of all 'PAID' transaction amounts, or 0.0 if none exist.
      */
     public Double getTotalRevenue() {
-        Double sum = em.createQuery("SELECT SUM(t.amount) FROM TransactionEntity t", Double.class)
+        Double sum = em.createQuery(
+                        "SELECT SUM(t.amount) FROM TransactionEntity t WHERE t.status = 'PAID'",
+                        Double.class)
                 .getSingleResult();
 
-        return (sum != null) ? sum : 0.0;
+        return (sum != null) ? Math.round(sum * 100.0) / 100.0 : 0.0;
     }
 
     /**
-     * Retrieves all transactions from the database.
-     * Used by Admin to see transaction history.
+     * Retrieves all transaction records from the database.
+     * Typically used by administrators to review the full transaction history.
      *
-     * @return List of all TransactionEntities.
+     * @return A list containing all TransactionEntity objects.
      */
     public List<TransactionEntity> getAllTransactions() {
         return em.createQuery("SELECT t FROM TransactionEntity t", TransactionEntity.class)
@@ -64,11 +67,12 @@ public class DBService {
     }
 
     /**
-     * Retrieves a user's credit account with a PESSIMISTIC_WRITE lock.
-     * This prevents race conditions during payment processing.
+     * Retrieves a user's credit entity using a PESSIMISTIC_WRITE lock.
+     * This lock ensures that no other process can modify the balance simultaneously,
+     * preventing race conditions during payment preparation.
      *
      * @param userId The unique identifier of the user.
-     * @return The UserCreditEntity entity.
+     * @return The locked UserCreditEntity.
      */
     public UserCreditEntity getUserCredit(final String userId) {
         Map<String, Object> properties = new HashMap<>();
@@ -78,10 +82,10 @@ public class DBService {
     }
 
     /**
-     * Retrieves user credit (for read-only access).
+     * Retrieves a user's credit for read-only purposes (no lock).
      *
-     * @param userId The unique identifier.
-     * @return The entity or null.
+     * @param userId The unique identifier of the user.
+     * @return The UserCreditEntity or null if not found.
      */
     public UserCreditEntity getUserCreditReadOnly(final String userId) {
         return em.find(UserCreditEntity.class, userId);
@@ -98,9 +102,9 @@ public class DBService {
     }
 
     /**
-     * Persists a new payment transaction record to the database.
+     * Saves or updates a transaction record in the database.
      *
-     * @param transactionEntity The transaction entity details to be saved.
+     * @param transactionEntity The transaction details to persist.
      */
     @Transactional
     public void saveTransaction(final TransactionEntity transactionEntity) {
@@ -112,10 +116,10 @@ public class DBService {
     }
 
     /**
-     * Helper method to convert credit entity data into a Balance DTO.
+     * Retrieves the current balance for a specific user and wraps it in a Balance DTO.
      *
      * @param userId The unique identifier of the user.
-     * @return The Balance object containing the total credits.
+     * @return A Balance object containing the user's total credits.
      */
     public Balance getBalanceForUser(final String userId) {
         UserCreditEntity credit = getUserCreditReadOnly(userId);
@@ -130,9 +134,10 @@ public class DBService {
     }
 
     /**
-     * Initializes a user account via webhook.
-     * * @param userId The unique identifier of the user.
-     * @param initialCredits The initial credits to assign (defaults to 0.0 if null).
+     * Initializes a new user account with initial credits.
+     *
+     * @param userId         The unique identifier of the user.
+     * @param initialCredits The amount of credits to grant initially.
      */
     @Transactional
     public void createUserAccount(final String userId, final Double initialCredits) {
@@ -140,9 +145,10 @@ public class DBService {
     }
 
     /**
-     * Retrieves a specific transaction by its business ID.
-     * * @param transactionId The UUID of the transaction as a string.
-     * @return The TransactionEntity or null if not found.
+     * Finds a specific transaction by its business UUID (transactionId field).
+     *
+     * @param transactionId The UUID string of the transaction.
+     * @return The TransactionEntity or null if no match is found.
      */
     public TransactionEntity getTransaction(final String transactionId) {
         try {
