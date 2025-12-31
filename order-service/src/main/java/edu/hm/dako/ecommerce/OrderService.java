@@ -36,16 +36,16 @@ public class OrderService implements OrderServiceApi {
     private static final Logger LOGGER = Logger.getLogger(OrderService.class.getName());
 
     @Inject
-    DBService dbService;
+    private DBService dbService;
 
     @Inject
-    OrderMapper orderMapper;
+    private OrderMapper orderMapper;
 
     @Inject
-    KeycloakOidcClient keycloakOidcClient;
+    private KeycloakOidcClient keycloakOidcClient;
 
     @Inject
-    SecurityValidator securityValidator;
+    private SecurityValidator securityValidator;
 
     /**
      * Handles the creation of a new order from a validated basket.
@@ -63,6 +63,7 @@ public class OrderService implements OrderServiceApi {
         try {
             OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
             String token = "Bearer " + keycloakOidcClient.createClientToken();
+            LOGGER.info("SERVICE TOKEN (debug): " + token);
 
             Reservation updateStatus = new Reservation();
             updateStatus.setStatus("CONFIRMED");
