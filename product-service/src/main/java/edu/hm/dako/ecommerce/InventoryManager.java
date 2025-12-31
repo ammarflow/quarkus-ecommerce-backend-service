@@ -50,6 +50,10 @@ public class InventoryManager {
 
         product.setStock(product.getStock() - quantity);
         reservationEntity.addItem(new ReservationItemEntity(product.getId(), quantity));
+
+        LOGGER.info("Stock reserved/reduced for Product " + productId
+                + ". Amount: " + quantity
+                + ". New Stock: " + product.getStock());
     }
 
     /**
@@ -67,7 +71,9 @@ public class InventoryManager {
             ProductEntity product = dbService.getProductEntityWithLockAndTimeout(item.getProductId());
             if (product != null) {
                 product.setStock(product.getStock() + item.getQuantity());
-                LOGGER.info("Restocked product " + product.getId() + " by " + item.getQuantity());
+                LOGGER.info("Restocked product " + product.getId()
+                        + " by " + item.getQuantity()
+                        + ". New Stock: " + product.getStock());
             }
         }
     }
