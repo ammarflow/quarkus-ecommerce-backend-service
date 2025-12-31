@@ -19,7 +19,9 @@ database. This service therefore contains an in-memory database called "H2" (htt
 can be used for this purpose and is started automatically when the service starts, examples on how to store, delete and
 query data from this database can be found in the following code locations:
 
-    edu.hm.dako.ecommerce.DBService (service that interacts with the database)
+    persistence.DBService (service that interacts with the database)
     edu.hm.dako.ecommerce.BasketEntity (data that is being stored in the database)
+    edu.hm.dako.ecommerce.persistence.DBService (service that interacts with the database)
+    edu.hm.dako.ecommerce.persistence.BasketEntity (data that is being stored in the database)
     edu.hm.dako.ecommerce.ProductService.handlePersistenceIfRequired (example on how to use the TestEntity and DBService)
 

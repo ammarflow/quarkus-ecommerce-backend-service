@@ -74,6 +74,24 @@
         "attributes": {}
       },
       {
+        "id": "4a4cb680-802c-418e-94d4-ebf574fbbf2f",
+        "name": "checkout-service",
+        "description": "${checkout-service}",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "04afd80e-f7e6-4341-b354-4d0d3cdcf44b",
+        "attributes": {}
+      },
+      {
+        "id": "29b56fec-6116-4feb-aa98-2c571ac6e6c0",
+        "name": "order-service",
+        "description": "${order-service}",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "04afd80e-f7e6-4341-b354-4d0d3cdcf44b",
+        "attributes": {}
+      },
+      {
         "id": "c80dcebd-e43c-4e77-83c1-1db24dcee8cb",
         "name": "default-roles-dako",
         "description": "${role_default-roles}",
@@ -96,7 +114,7 @@
       }
     ],
     "client": {
-      "oder-service": [],
+      "order-service": [],
       "realm-management": [
         {
           "id": "572f4d79-0f9f-4d86-90e0-a6a677238340",
@@ -540,6 +558,42 @@
       },
       "notBefore": 0,
       "groups": []
+    },
+    {
+      "id": "71c9b3e9-35ca-40e8-a102-76359721b9f0",
+      "username": "service-account-checkout-service",
+      "emailVerified": false,
+      "createdTimestamp": 1725393625981,
+      "enabled": true,
+      "totp": false,
+      "serviceAccountClientId": "checkout-service",
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-dako",
+        "checkout-service"
+      ],
+      "clientRoles": {},
+      "notBefore": 0,
+      "groups": []
+    },
+    {
+      "id": "25a6c7a6-6f2e-4b30-a04c-1c4e3e3b9da6",
+      "username": "service-account-order-service",
+      "emailVerified": false,
+      "createdTimestamp": 1725393625981,
+      "enabled": true,
+      "totp": false,
+      "serviceAccountClientId": "order-service",
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-dako",
+        "order-service"
+      ],
+      "clientRoles": {},
+      "notBefore": 0,
+      "groups": []
     }
   ],
   "scopeMappings": [
@@ -965,7 +1019,8 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
       "publicClient": false,
       "frontchannelLogout": true,
       "protocol": "openid-connect",
@@ -1128,7 +1183,7 @@
     },
     {
       "id": "0d770a8c-7fa0-4085-9402-5388eb4c79b6",
-      "clientId": "oder-service",
+      "clientId": "order-service",
       "name": "Order Service Client",
       "description": "",
       "rootUrl": "",
@@ -1151,7 +1206,8 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": true,
       "directAccessGrantsEnabled": true,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
       "publicClient": false,
       "frontchannelLogout": true,
       "protocol": "openid-connect",

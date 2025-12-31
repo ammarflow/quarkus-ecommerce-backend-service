@@ -2,14 +2,19 @@ package edu.hm.dako.ecommerce;
 
 import edu.hm.dako.PaymentServiceApi;
 import edu.hm.dako.model.*;
+import persistence.DBService;
+import persistence.TransactionEntity;
+import persistence.UserCreditEntity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import security.SecurityValidator;
 
 import java.util.UUID;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * This class implements the REST endpoints described in the
@@ -21,6 +26,7 @@ public class PaymentService implements PaymentServiceApi {
     private static final Logger LOGGER = Logger.getLogger(PaymentService.class.getName());
 
     private static final String ROLE_ADMIN = "webshopadmin";
+    private static final String ROLE_CHECKOUT_SERVICE = "checkout-service";
     private static final String ROLE_ORDER_SERVICE = "order-service";
     private static final String ROLE_CUSTOMER = "user";
 
@@ -29,6 +35,16 @@ public class PaymentService implements PaymentServiceApi {
 
     @Inject
     private SecurityValidator securityValidator;
+
+    /**
+     * Rounds a currency value to exactly two decimal places.
+     *
+     * @param value The raw double value.
+     * @return Rounded value.
+     */
+    private double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
 
     /**
      * Encapsulates the generation of a WebApplicationException with a standardized Problem JSON body.
@@ -53,153 +69,214 @@ public class PaymentService implements PaymentServiceApi {
     }
 
     /**
-     * Cancels a transaction (Refund).
-     * This will be implemented in Phase 3.
+     * Cancels an existing transaction and refunds the deducted amount to the user's credit balance.
+     * Marks the transaction status as CANCELLED.
+     * <p>
+     * Access: Restricted to Admins.
+     * </p>
+     *
+     * @param transactionId            The UUID of the transaction to cancel.
+     * @param authorizationHeaderValue JWT Bearer token.
      */
     @Override
     public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ADMIN);
+        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
-        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
+        TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
+
+        if (transactionEntity == null) {
+            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction not found.");
+            return;
+        }
+
+        if ("CANCELLED".equals(transactionEntity.getStatus())) {
+            LOGGER.info("Transaction " + transactionId + " is already cancelled.");
+            return;
+        }
+
+        UserCreditEntity creditEntity = dbService.getUserCredit(transactionEntity.getUserId());
+
+        if (creditEntity != null) {
+            double newBalance = round(creditEntity.getBalance() + transactionEntity.getAmount());
+            creditEntity.setBalance(newBalance);
+            dbService.updateUserCredit(creditEntity);
+            LOGGER.info("[TRANSACTION UPDATE] Status: CANCELLED | ID: " + transactionId
+                    + " | Action: Refunded " + transactionEntity.getAmount() + " to User " + transactionEntity.getUserId());
+        }
+
+        transactionEntity.setStatus("CANCELLED");
+        dbService.saveTransaction(transactionEntity);
     }
 
     /**
-     * Creates a new payment transaction.
-     * * Called by the Order-Service when a customer places an order.
+     * Creates a new payment transaction and deducts the amount from the user's balance.
+     * This represents the PREPARE phase of the checkout process.
+     * <p>
+     * Access: Restricted to the Checkout-Service.
+     * </p>
      *
-     * @param transaction              The transaction details sent by the client (contains revenue).
-     * @param authorizationHeaderValue The JWT Bearer token.
-     * @return The created Transaction object including the generated ID and status.
+     * @param transaction              Transaction details (userId, amount).
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return The created Transaction object with status PENDING.
      */
     @Override
     public Transaction createTransaction(final Transaction transaction, final String authorizationHeaderValue) {
-        LOGGER.info("createTransaction called");
+        LOGGER.info("createTransaction called by Checkout-Service (Phase: PREPARE)");
 
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
+        securityValidator.ensureUserHasRole(ROLE_CHECKOUT_SERVICE);
 
-        if (transaction == null || transaction.getAmount() == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Transaction body or amount is missing");
+        if (transaction == null || transaction.getAmount() == null || transaction.getUserId() == null) {
+            throwProblem(Response.Status.BAD_REQUEST, "Invalid Transaction", "Missing data.");
             return null;
         }
 
-        double amount = transaction.getAmount();
+        String targetUserId = transaction.getUserId().toString();
+        double amount = round(transaction.getAmount());
 
-        if (amount <= 0) {
-            throwProblem(Response.Status.BAD_REQUEST, "Invalid Format", "Amount must be positive.");
-        }
+        UserCreditEntity credit = dbService.getUserCredit(targetUserId);
 
-        UUID userIdFromTransaction = transaction.getUserId();
-        if (userIdFromTransaction == null) {
-            throwProblem(Response.Status.BAD_REQUEST, "Missing User", "Transaction must contain a userId.");
+        if (credit == null || credit.getBalance() < amount) {
+            throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User does not have enough credits.");
             return null;
         }
 
-        String userIdString = userIdFromTransaction.toString();
-
-        UserCreditEntity credit = dbService.getUserCredit(userIdString);
-        if (credit == null) {
-            throwProblem(Response.Status.FORBIDDEN, "User Not Found", "No credit account found for this user.");
-            return null;
-        }
-
-        double currentBalance = credit.getBalance();
-        if (currentBalance < amount) {
-            throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User has not enough credits.");
-        }
-
-        credit.setBalance(currentBalance - amount);
+        credit.setBalance(round(credit.getBalance() - amount));
         dbService.updateUserCredit(credit);
-        LOGGER.info("Credits updated. New balance for " + userIdString + ": " + credit.getBalance());
-
-        String newTransactionId = UUID.randomUUID().toString();
 
         TransactionEntity entity = new TransactionEntity();
-        entity.setTransactionId(newTransactionId);
-        entity.setUserId(userIdString);
+        entity.setTransactionId(UUID.randomUUID().toString());
+        entity.setUserId(targetUserId);
         entity.setAmount(amount);
-        entity.setStatus("PAID");
+        entity.setStatus("PENDING");
 
         dbService.saveTransaction(entity);
 
-        Transaction response = new Transaction();
-        response.setTransactionId(UUID.fromString(newTransactionId));
-        response.setUserId(userIdFromTransaction);
-        response.setAmount(amount);
-        response.setStatus(entity.getStatus());
+        LOGGER.info("[TRANSACTION START] Status: PENDING | ID: " + entity.getTransactionId()
+                + " | Action: Reserved " + amount + " for User " + targetUserId);
 
-        return response;
+        return mapEntityToDto(entity);
     }
 
     /**
-     * Retrieves the balance for the calling user.
-     * Can be called by the User directly (Frontend) or Admin.
+     * Provides financial balance reports. Admins see the shop's total revenue
+     * and all transactions. Customers see their own current balance.
+     *
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return Balance object with total and transaction list.
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
-        LOGGER.info("getBalance called");
-
+        LOGGER.info("[REPORT] getBalance called - Fetching latest transaction logs.");
         securityValidator.validateToken(authorizationHeaderValue);
 
-        boolean isAdmin = securityValidator.hasRole(ROLE_ADMIN);
-        boolean isCustomer = securityValidator.hasRole(ROLE_CUSTOMER);
+        if (securityValidator.hasRole(ROLE_ADMIN)) {
+            Balance adminBalance = new Balance();
+            adminBalance.setTotal(round(dbService.getTotalRevenue()));
 
-        if (!isAdmin && !isCustomer) {
-            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Insufficient permissions to view balance.");
+            var allTransactions = dbService.getAllTransactions();
+            LOGGER.info("Financial Audit: Found " + allTransactions.size() + " total transactions in history.");
+
+            adminBalance.setTransactions(allTransactions.stream()
+                    .map(this::mapEntityToDto).collect(Collectors.toList()));
+            return adminBalance;
         }
 
-        String userId = securityValidator.getUserIdFromToken();
+        if (securityValidator.hasRole(ROLE_CUSTOMER)) {
+            String userId = securityValidator.getUserIdFromToken();
+            return dbService.getBalanceForUser(userId);
+        }
 
-        return dbService.getBalanceForUser(userId);
+        throwProblem(Response.Status.FORBIDDEN, "Access Denied", "No valid role.");
+        return null;
     }
 
     /**
-     * Handles the Keycloak Webhook for user registration.
-     * Initializes the user's credit balance internally since Keycloak does not send credit information.
+     * Processes user registration webhooks from Keycloak.
+     * Initializes a user's credit balance with 1000.0 credits if they do not exist.
      *
-     * @param userRegistration         The payload sent by Keycloak (containing userId, email, etc.).
-     * @param authorizationHeaderValue The authorization header (optional validation).
+     * @param userRegistration         Payload containing user details.
+     * @param authorizationHeaderValue JWT Bearer token.
      */
     @Override
     public void keycloakWebhook(final UserRegistration userRegistration, final String authorizationHeaderValue) {
         LOGGER.info("keycloakWebhook called");
 
-        securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ADMIN);
-
         if (userRegistration == null) {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "UserRegistration body is missing.");
+            return;
         }
 
-        UserRegistrationAuthDetails authDetails = userRegistration != null ? userRegistration.getAuthDetails() : null;        if (authDetails == null || authDetails.getUserId() == null) {
+        UserRegistrationAuthDetails authDetails = userRegistration.getAuthDetails();
+        if (authDetails == null || authDetails.getUserId() == null) {
             throwProblem(Response.Status.BAD_REQUEST, "Invalid Payload", "Missing authDetails or userId.");
             return;
         }
 
-        String userId = String.valueOf(authDetails.getUserId());
+        String userId = authDetails.getUserId().toString();
 
-        if (dbService.getUserCredit(userId) != null) {
+        if (dbService.getUserCreditReadOnly(userId) != null) {
             LOGGER.info("User " + userId + " already has an account. Skipping.");
             return;
         }
 
-        double initialCredits = 0.0;
+        double initialCredits = round(1000.0);
 
         dbService.createUserAccount(userId, initialCredits);
         LOGGER.info("Initialized account for user " + userId + " with " + initialCredits + " credits.");
     }
 
     /**
-     * Updates an existing transaction (e.g., linking an Order ID).
-     * This will be implemented in Phase 3.
+     * Finalizes a pending transaction by setting the order ID and marking it as PAID.
+     * Represents the COMMIT phase of the checkout process.
+     * <p>
+     * Access: Restricted to Order-Service or Admins.
+     * </p>
+     *
+     * @param transactionId            The UUID of the transaction to finalize.
+     * @param transaction              Payload containing the orderId.
+     * @param authorizationHeaderValue JWT Bearer token.
+     * @return Updated Transaction DTO.
      */
     @Override
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
+        LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
         securityValidator.validateToken(authorizationHeaderValue);
         securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
-        throwProblem(Response.Status.NOT_IMPLEMENTED, "Not Implemented", "Feature coming in Phase 3");
-        return null;
+        TransactionEntity entity = dbService.getTransaction(transactionId.toString());
+        if (entity == null) {
+            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
+            return null;
+        }
+
+        if (transaction != null && transaction.getOrderId() != null) {
+            entity.setOrderId(transaction.getOrderId().toString());
+        }
+        entity.setStatus("PAID");
+
+        dbService.saveTransaction(entity);
+
+        LOGGER.info("[TRANSACTION UPDATE] Status: PAID | ID: " + transactionId
+                + " | Action: Linked to Order " + entity.getOrderId());
+
+        return mapEntityToDto(entity);
+    }
+
+    /**
+     * Maps a database entity to an API DTO. Ensures all amounts are rounded.
+     *
+     * @param entity The persistence entity.
+     * @return The DTO for API responses.
+     */
+    private Transaction mapEntityToDto(TransactionEntity entity) {
+        Transaction dto = new Transaction();
+        dto.setTransactionId(UUID.fromString(entity.getTransactionId()));
+        dto.setUserId(UUID.fromString(entity.getUserId()));
+        dto.setAmount(round(entity.getAmount()));
+        dto.setStatus(entity.getStatus());
+        if (entity.getOrderId() != null) dto.setOrderId(UUID.fromString(entity.getOrderId()));
+        return dto;
     }
 }

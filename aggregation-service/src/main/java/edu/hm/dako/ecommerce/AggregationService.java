@@ -1,16 +1,20 @@
 package edu.hm.dako.ecommerce;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.hm.dako.ApiClient;
+import edu.hm.dako.ApiException;
+import edu.hm.dako.checkout.CheckoutServiceApi;
+import edu.hm.dako.checkout.model.Basket;
+import edu.hm.dako.order.OrderServiceApi;
+import edu.hm.dako.payment.PaymentServiceApi;
 import edu.hm.dako.product.ProductServiceApi;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
-import edu.hm.dako.ApiException;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -22,15 +26,17 @@ import java.util.logging.Logger;
 public class AggregationService {
 
     private static final Logger LOGGER = Logger.getLogger(AggregationService.class.getName());
-
+    private static final String BEARER_PREFIX = "Bearer ";
     @Inject
     private SecurityIdentity identity;
-
-    @Inject
-    private ObjectMapper objectMapper;
-
     @Inject
     private AggregationProductMapper productMapper;
+    @Inject
+    private AggregationCartMapper cartMapper;
+    @Inject
+    private AggregationOrderMapper orderMapper;
+    @Inject
+    private AggregationPaymentMapper paymentMapper;
 
     /**
      * Returns the orders of the user identified by the JWT token.
@@ -42,18 +48,26 @@ public class AggregationService {
     @Path("orders")
     @Produces("application/json")
     public List<Order> getOrders(@HeaderParam("Authorization") final String authorizationHeaderValue) {
-        LOGGER.info("Received getOrders Call with Authorization header " + authorizationHeaderValue);
-        // fetching orders is only possible for logged-in users
+        LOGGER.info("Received getOrders Call");
         validateToken(authorizationHeaderValue);
 
-        // TODO replace testOrders with real orders
-        List<Order> orders = new ArrayList<>();
+        try {
+            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final List<edu.hm.dako.order.model.Order> clientOrders = api.getOrders().getOrders();
 
-        orders.add(TestDataUtil.generateTestOrder());
+            final List<Order> result = new ArrayList<>();
+            for (edu.hm.dako.order.model.Order clientOrder : clientOrders) {
+                result.add(orderMapper.toLocalOrder(clientOrder));
+            }
+            return result;
 
-        orders.add(TestDataUtil.generateTestOrder());
-
-        return orders;
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
+            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
+            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
+        }
     }
 
     /**
@@ -65,13 +79,27 @@ public class AggregationService {
     @DELETE
     @Path("orders")
     public void cancelOrder(final Order orderData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
-        // cancelling orders is only possible for logged-in users
         validateToken(authorizationHeaderValue);
+
+        if (orderData == null || orderData.getOrderId() == null) {
+            throw new WebApplicationException("Invalid Order Data", Response.Status.BAD_REQUEST);
+        }
+
         try {
-            LOGGER.info("received data to cancel an order with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to order service: " + objectMapper.writeValueAsString(orderData));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall order Data " + orderData);
+            LOGGER.info("Forwarding cancelOrder to Order Service: " + orderData.getOrderId());
+            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+
+            api.cancelOrder(UUID.fromString(orderData.getOrderId()));
+
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Failed to cancel order: " + e.getCode(), e);
+            throw new WebApplicationException("Could not cancel order: " + e.getMessage(), e,
+                    Response.Status.fromStatusCode(e.getCode()));
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid UUID format", Response.Status.BAD_REQUEST);
+        } catch (ProcessingException e) {
+            LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
+            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -146,35 +174,59 @@ public class AggregationService {
     /**
      * Checkout the shopping cart for the user identified by the JWT token.
      *
-     * @param cart                     - the shopping cart with the list of products.
-     * @param authorizationHeaderValue - the JWT token of the user.
+     * @param cart                     the shopping cart with the list of products
+     * @param authorizationHeaderValue the JWT token of the user (Authorization header)
      */
     @POST
     @Path("checkout")
-    public void checkout(final Cart cart, @HeaderParam("Authorization") final String authorizationHeaderValue) {
-        // adding products is only possible for logged-in users
+    public void checkout(final Cart cart,
+                         @HeaderParam("Authorization") final String authorizationHeaderValue) {
+
+        LOGGER.info("Received checkout call");
         validateToken(authorizationHeaderValue);
+
+        final Basket basket = cartMapper.toBasket(cart);
+
+        String userName = identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>";
+        LOGGER.info("Forwarding checkout to checkout-service for user=" + userName);
+
         try {
-            LOGGER.info("received checkout data with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to checkout service: " + objectMapper.writeValueAsString(cart));
-        } catch (JsonProcessingException e) {
-            LOGGER.log(Level.SEVERE, "Could not unmarshall cart Data " + cart);
+            CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(authorizationHeaderValue);
+            checkoutServiceApi.initializeBasket(basket);
+
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE,
+                    "Checkout service call failed, status=" + e.getCode()
+                            + ", response=" + e.getResponseBody(), e);
+
+            throw new WebApplicationException("Checkout service error", e, Response.Status.BAD_GATEWAY);
         }
     }
 
     /**
-     * Validates the token.
+     * Validates the Authorization header and ensures that a logged-in user exists.
      *
-     * @param authorizationHeaderValue - the JWT token that needs to be validated.
+     * @param authorizationHeaderValue the incoming Authorization header (expected: 'Bearer {@code <jwt>}')
      */
     private void validateToken(final String authorizationHeaderValue) {
-        if (authorizationHeaderValue == null) {
-            // return HTTP Status Code 401 Unauthorized
-            throw new WebApplicationException(Response.status(401).build());
-        } else {
-            LOGGER.info("Forwarding the authorizationHeader to Authentication Service for Validation");
-            // TODO validate Token with Authentication Service
+
+        if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
+            LOGGER.warning("validateToken: Missing or blank Authorization header");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
         }
+
+        if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
+            LOGGER.warning("validateToken: Authorization header must start with 'Bearer '");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+        }
+
+        if (!verifyThatUserIsLoggedIn()) {
+            LOGGER.warning("validateToken: SecurityIdentity anonymous or missing principal");
+            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+        }
+
+        LOGGER.fine("validateToken: token accepted for user "
+                + (identity.getPrincipal() != null ? identity.getPrincipal().getName() : "<unknown>"));
     }
 
     /**
@@ -188,12 +240,25 @@ public class AggregationService {
     @Path("balance")
     public Balance getBalance(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         // getting the balance is only possible for logged-in admin users
-        if (verifyThatUserIsInRole("webshopadmin")) {
-            LOGGER.info("received getBalance request with Authorization header " + authorizationHeaderValue
-                    + ", needs to be forwarded to payment service");
-            return TestDataUtil.generateTestBalance();
+        validateToken(authorizationHeaderValue);
+
+        if (verifyThatUserIsInRole("webshopadmin") || verifyThatUserIsInRole("user")) {
+            LOGGER.info("Forwarding getBalance request to Payment Service");
+
+            try {
+                PaymentServiceApi api = getPaymentServiceApi(authorizationHeaderValue);
+                edu.hm.dako.payment.model.Balance clientBalance = api.getBalance();
+                return paymentMapper.toLocalBalance(clientBalance);
+
+            } catch (ApiException e) {
+                LOGGER.log(Level.SEVERE, "Payment Service API Error: " + e.getCode(), e);
+                throw new WebApplicationException("Payment Service Error", Response.Status.BAD_GATEWAY);
+            } catch (ProcessingException e) {
+                LOGGER.log(Level.SEVERE, "Payment Service Unreachable", e);
+                throw new WebApplicationException("Payment Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+            }
         } else {
-            throw new WebApplicationException(Response.Status.UNAUTHORIZED);
+            throw new WebApplicationException("Role 'user' or 'webshopadmin' required", Response.Status.FORBIDDEN);
         }
     }
 
@@ -205,10 +270,24 @@ public class AggregationService {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 
+    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
+        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
+    }
+
     private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
         String productServiceUrl = "http://localhost:8082";
         ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
         return new ProductServiceApi(apiClient);
+    }
+
+    private CheckoutServiceApi getCheckoutServiceApi(final String authorizationHeaderValue) {
+        String checkoutServiceBasePath = "http://localhost:8083";
+        ApiClient apiClient = getApiClient(checkoutServiceBasePath, authorizationHeaderValue);
+        return new CheckoutServiceApi(apiClient);
+    }
+
+    private OrderServiceApi getOrderServiceApi(final String authorizationHeaderValue) {
+        return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
     }
 
     private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
