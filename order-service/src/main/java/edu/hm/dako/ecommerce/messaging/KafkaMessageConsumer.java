@@ -34,10 +34,10 @@ public class KafkaMessageConsumer {
     private OrderService orderService;
 
     @Inject
-    KeycloakOidcClient keycloakOidcClient;
+    private KeycloakOidcClient keycloakOidcClient;
 
     @Inject
-    ObjectMapper objectMapper;
+    private ObjectMapper objectMapper;
 
     private CheckoutServiceApi checkoutServiceApi;
 
