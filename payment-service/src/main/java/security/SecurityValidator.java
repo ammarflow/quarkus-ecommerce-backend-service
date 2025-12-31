@@ -17,7 +17,7 @@ public class SecurityValidator {
     private static final Logger LOGGER = Logger.getLogger(SecurityValidator.class.getName());
 
     @Inject
-    SecurityIdentity securityIdentity;
+    private SecurityIdentity securityIdentity;
 
     @Inject
     private JsonWebToken jwt;
