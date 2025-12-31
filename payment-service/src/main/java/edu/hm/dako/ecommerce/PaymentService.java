@@ -81,7 +81,7 @@ public class PaymentService implements PaymentServiceApi {
     @Override
     public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ADMIN);
+        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
         TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
 
@@ -101,7 +101,8 @@ public class PaymentService implements PaymentServiceApi {
             double newBalance = round(creditEntity.getBalance() + transactionEntity.getAmount());
             creditEntity.setBalance(newBalance);
             dbService.updateUserCredit(creditEntity);
-            LOGGER.info("Refunded " + transactionEntity.getAmount() + " to user " + transactionEntity.getUserId());
+            LOGGER.info("[TRANSACTION UPDATE] Status: CANCELLED | ID: " + transactionId
+                    + " | Action: Refunded " + transactionEntity.getAmount() + " to User " + transactionEntity.getUserId());
         }
 
         transactionEntity.setStatus("CANCELLED");
@@ -151,6 +152,10 @@ public class PaymentService implements PaymentServiceApi {
         entity.setStatus("PENDING");
 
         dbService.saveTransaction(entity);
+
+        LOGGER.info("[TRANSACTION START] Status: PENDING | ID: " + entity.getTransactionId()
+                + " | Action: Reserved " + amount + " for User " + targetUserId);
+
         return mapEntityToDto(entity);
     }
 
@@ -163,21 +168,23 @@ public class PaymentService implements PaymentServiceApi {
      */
     @Override
     public Balance getBalance(final String authorizationHeaderValue) {
-        LOGGER.info("getBalance called");
+        LOGGER.info("[REPORT] getBalance called - Fetching latest transaction logs.");
         securityValidator.validateToken(authorizationHeaderValue);
 
         if (securityValidator.hasRole(ROLE_ADMIN)) {
-            LOGGER.info("Admin Access: Returning total webshop revenue.");
             Balance adminBalance = new Balance();
             adminBalance.setTotal(round(dbService.getTotalRevenue()));
-            adminBalance.setTransactions(dbService.getAllTransactions().stream()
+
+            var allTransactions = dbService.getAllTransactions();
+            LOGGER.info("Financial Audit: Found " + allTransactions.size() + " total transactions in history.");
+
+            adminBalance.setTransactions(allTransactions.stream()
                     .map(this::mapEntityToDto).collect(Collectors.toList()));
             return adminBalance;
         }
 
         if (securityValidator.hasRole(ROLE_CUSTOMER)) {
             String userId = securityValidator.getUserIdFromToken();
-            LOGGER.info("Customer Access: Fetching balance for user: " + userId);
             return dbService.getBalanceForUser(userId);
         }
 
@@ -236,10 +243,7 @@ public class PaymentService implements PaymentServiceApi {
     public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
         LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
         securityValidator.validateToken(authorizationHeaderValue);
-
-        if (!securityValidator.hasRole(ROLE_ORDER_SERVICE) && !securityValidator.hasRole(ROLE_ADMIN)) {
-            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Unauthorized service.");
-        }
+        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
         TransactionEntity entity = dbService.getTransaction(transactionId.toString());
         if (entity == null) {
@@ -253,6 +257,10 @@ public class PaymentService implements PaymentServiceApi {
         entity.setStatus("PAID");
 
         dbService.saveTransaction(entity);
+
+        LOGGER.info("[TRANSACTION UPDATE] Status: PAID | ID: " + transactionId
+                + " | Action: Linked to Order " + entity.getOrderId());
+
         return mapEntityToDto(entity);
     }
 
