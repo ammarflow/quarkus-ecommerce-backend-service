@@ -85,12 +85,12 @@ public class CheckoutService implements CheckoutServiceApi {
 
         final Transaction transaction = performPayment(userId, totalAmount);
 
-        final BasketEntity entity = persistBasket(basket, userId, reservation, transaction, totalAmount);
+        final BasketEntity basketEntity = persistBasket(basket, userId, reservation, transaction, totalAmount);
 
-        final Basket result = basketMapper.toBasket(entity);
+        final Basket result = basketMapper.toBasket(basketEntity);
         sendMessage(result);
 
-        LOGGER.info("Basket initialized, basketId=" + result.getBasketId()
+        LOGGER.info("Basket created, basketId=" + result.getBasketId()
                 + ", totalAmount=" + totalAmount);
 
         return result;
@@ -101,7 +101,7 @@ public class CheckoutService implements CheckoutServiceApi {
      *
      * @param basketId                 basket id
      * @param authorizationHeaderValue Authorization header (Bearer token)
-     * @return stored basket for the given id
+     * @return stored basket for the given basket-id
      */
     @Override
     @Transactional(Transactional.TxType.SUPPORTS)
@@ -114,7 +114,7 @@ public class CheckoutService implements CheckoutServiceApi {
             securityValidator.throwProblem(
                     Response.Status.FORBIDDEN,
                     "Forbidden",
-                    "Only the Order Service is allowed to access baskets"
+                    "Only the Order Service is allowed to access this basket"
             );
         }
 
@@ -178,11 +178,11 @@ public class CheckoutService implements CheckoutServiceApi {
 
         try {
             basketMapper.validateReservationSnapshot(basket, reservation);
-        } catch (IllegalStateException ex) {
+        } catch (IllegalStateException e) {
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Invalid reservation snapshot",
-                    ex.getMessage()
+                    e.getMessage()
             );
             return 0.0;
         }
@@ -190,11 +190,11 @@ public class CheckoutService implements CheckoutServiceApi {
         final double totalAmount;
         try {
             totalAmount = basketMapper.calculateTotalAmountFromReservation(basket, reservation);
-        } catch (IllegalStateException ex) {
+        } catch (IllegalStateException e) {
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Pricing data missing",
-                    ex.getMessage()
+                    e.getMessage()
             );
             return 0.0;
         }
@@ -272,8 +272,8 @@ public class CheckoutService implements CheckoutServiceApi {
             dbService.createBasket(entity);
             return entity;
 
-        } catch (PersistenceException ex) {
-            LOGGER.log(Level.SEVERE, "Persisting basket failed", ex);
+        } catch (PersistenceException e) {
+            LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Persistence failed",
@@ -385,8 +385,9 @@ public class CheckoutService implements CheckoutServiceApi {
      */
     private String getServiceToken() {
         try {
-            String token = keycloakOidcClient.createClientToken();
-            return "Bearer " + token;
+            String serviceToken = keycloakOidcClient.createClientToken();
+            LOGGER.info("[CHK] SERVICE TOKEN:" + serviceToken);
+            return "Bearer " + serviceToken;
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
             securityValidator.throwProblem(
