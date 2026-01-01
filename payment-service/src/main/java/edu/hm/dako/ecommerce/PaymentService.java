@@ -242,12 +242,13 @@ public class PaymentService implements PaymentServiceApi {
      * @return Updated Transaction DTO.
      */
     @Override
-    public Transaction updateTransaction(UUID transactionId, Transaction transaction, final String authorizationHeaderValue) {
+    public Transaction updateTransaction(final UUID transactionId, final Transaction transaction, final String authorizationHeaderValue) {
         LOGGER.info("updateTransaction called (Phase: COMMIT) for ID: " + transactionId);
         securityValidator.validateToken(authorizationHeaderValue);
         securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
         TransactionEntity entity = dbService.getTransaction(transactionId.toString());
+
         if (entity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
             return null;
@@ -272,7 +273,7 @@ public class PaymentService implements PaymentServiceApi {
      * @param entity The persistence entity.
      * @return The DTO for API responses.
      */
-    private Transaction mapEntityToDto(TransactionEntity entity) {
+    private Transaction mapEntityToDto(final TransactionEntity entity) {
         Transaction dto = new Transaction();
         dto.setTransactionId(UUID.fromString(entity.getTransactionId()));
         dto.setUserId(UUID.fromString(entity.getUserId()));
