@@ -398,6 +398,9 @@ public class CheckoutService implements CheckoutServiceApi {
         } catch (PersistenceException e) {
             cancelReservation(reservation != null ? reservation.getReservationId() : null);
 
+            // Payment kompensieren, falls möglich
+            // cancelPayment(transaction != null ? transaction.getTransactionId() : null);
+
             LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,

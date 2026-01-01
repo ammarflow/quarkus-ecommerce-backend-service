@@ -12,7 +12,6 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicLong;
@@ -91,7 +90,8 @@ public class KeycloakOidcClient {
      * </p>
      *
      * @return the raw access token (JWT) without "Bearer "
-     * @throws IOException if the JWT payload cannot be parsed to read the expiry time
+     * @throws IOException if Keycloak did not return an access token
+     *
      */
     public String getClientToken() throws IOException {
         if (isTokenStillValid()) {
@@ -170,26 +170,33 @@ public class KeycloakOidcClient {
      *
      * @param jwt the raw JWT access token
      * @return the expiry time as epoch seconds; falls back to "now + 60s" if no exp is present
-     * @throws IOException if the payload cannot be parsed as JSON
      */
-    private long extractExpEpochSeconds(final String jwt) throws IOException {
+    private long extractExpEpochSeconds(final String jwt) {
+        final long now = Instant.now().getEpochSecond();
+
+        if (jwt == null || jwt.isBlank()) {
+            return now + EXP_FALLBACK_SECONDS;
+        }
+
         final String[] parts = jwt.split("\\.");
         if (parts.length < JWT_MIN_PARTS) {
-            return Instant.now().getEpochSecond() + EXP_FALLBACK_SECONDS;
+            return now + EXP_FALLBACK_SECONDS;
         }
 
-        final String payloadJson = new String(
-                Base64.getUrlDecoder().decode(parts[JWT_PAYLOAD_PART_INDEX]),
-                StandardCharsets.UTF_8
-        );
+        try {
+            byte[] decoded = Base64.getUrlDecoder().decode(parts[JWT_PAYLOAD_PART_INDEX]);
+            JsonNode payload = objectMapper.readTree(decoded);
 
-        final JsonNode payload = objectMapper.readTree(payloadJson);
-        final JsonNode expNode = payload.get("exp");
+            JsonNode expNode = payload.get("exp");
+            if (expNode != null && expNode.isNumber()) {
+                return expNode.asLong();
+            }
 
-        if (expNode == null || !expNode.isNumber()) {
-            return Instant.now().getEpochSecond() + EXP_FALLBACK_SECONDS;
+            return now + EXP_FALLBACK_SECONDS;
+
+        } catch (IllegalArgumentException | IOException e) {
+            LOGGER.warning("Could not parse JWT exp claim, using fallback expiry: " + e.getMessage());
+            return now + EXP_FALLBACK_SECONDS;
         }
-
-        return expNode.asLong();
     }
 }
