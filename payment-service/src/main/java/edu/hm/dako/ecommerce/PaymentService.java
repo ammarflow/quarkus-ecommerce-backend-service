@@ -89,7 +89,6 @@ public class PaymentService implements PaymentServiceApi {
         securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
         TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
-
         if (transactionEntity == null) {
             throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
             return;
