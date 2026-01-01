@@ -24,6 +24,10 @@ public class SecurityValidator {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String ROLE_ORDER_SERVICE = "order-service";
 
+    private static final int HTTP_UNAUTHORIZED = 401;
+    private static final int HTTP_SERVER_ERROR_MIN = 500;
+    private static final int UPSTREAM_NO_RESPONSE = 0;
+
     @ConfigProperty(name = "checkout.checkout-service.base-url")
     private String checkoutServiceBaseUrl;
 
@@ -87,12 +91,14 @@ public class SecurityValidator {
     public UUID getUserId() {
         try {
             String subject = jwt.getSubject();
+            
             if (subject == null || subject.isBlank()) {
                 LOGGER.warning("getUserId: JWT subject is null or blank");
                 throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is missing");
                 return null;
             }
             return UUID.fromString(subject);
+
         } catch (IllegalArgumentException e) {
             LOGGER.warning("getUserId: JWT subject is not a valid UUID: " + e.getMessage());
             throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is not a valid UUID");
@@ -151,10 +157,10 @@ public class SecurityValidator {
         if (e == null) {
             return Response.Status.SERVICE_UNAVAILABLE;
         }
-        if (e.getCode() == 401) {
+        if (e.getCode() == HTTP_UNAUTHORIZED) {
             return Response.Status.UNAUTHORIZED;
         }
-        if (e.getCode() >= 500 || e.getCode() == 0) {
+        if (e.getCode() >= HTTP_SERVER_ERROR_MIN || e.getCode() == UPSTREAM_NO_RESPONSE) {
             return Response.Status.SERVICE_UNAVAILABLE;
         }
         return Response.Status.CONFLICT;
@@ -179,6 +185,12 @@ public class SecurityValidator {
      * @return response body or message as fallback
      */
     public String safeBody(final ApiException e) {
-        return e != null && e.getResponseBody() != null ? e.getResponseBody() : (e != null ? e.getMessage() : null);
+        if (e == null) {
+            return null;
+        }
+        if (e.getResponseBody() != null) {
+            return e.getResponseBody();
+        }
+        return e.getMessage();
     }
 }
