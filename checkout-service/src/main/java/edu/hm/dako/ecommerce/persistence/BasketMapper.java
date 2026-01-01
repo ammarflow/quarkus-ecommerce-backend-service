@@ -19,9 +19,8 @@ public class BasketMapper {
     /**
      * Creates a persistent BasketEntity from a Basket and its Reservation snapshot.
      *
-     * <p>
-     * Snapshot fields (name, price, descriptions, product_type) are taken from the Reservation.
-     * The quantity (amount) always comes from the Basket request.
+     * <p>Snapshot fields (name, price, descriptions, product_type) are taken from the Reservation.
+     * The quantity (amount) always comes from the Basket request.</p>
      *
      * @param basket      incoming Basket from the Checkout API
      * @param userId      authenticated user id (from JWT)
@@ -40,50 +39,58 @@ public class BasketMapper {
         basketEntity.setBasketId(UUID.randomUUID());
         basketEntity.setUserId(userId);
 
-        Map<UUID, ReservationItem> reservationIndex = buildReservationIndex(reservation);
+        final Map<UUID, ReservationItem> reservationIndex = buildReservationIndex(reservation);
 
-        List<BasketItemEntity> itemEntities = new ArrayList<>();
-        List<BasketItem> basketItems = basket.getBasketItems();
+        final List<BasketItemEntity> itemEntities = new ArrayList<>();
+        for (BasketItem basketItem : safeItems(basket)) {
+            final UUID productId = basketItem.getProduct().getProductId();
 
-        if (basketItems != null) {
-            for (BasketItem basketItem : basketItems) {
+            final ReservationItem resItem = requireReservationItem(reservationIndex, productId);
+            validateSnapshotFields(resItem, productId);
 
-                if (basketItem == null
-                        || basketItem.getProduct() == null
-                        || basketItem.getProduct().getProductId() == null) {
-                    continue;
-                }
-
-                UUID productId = basketItem.getProduct().getProductId();
-                ReservationItem resItem = reservationIndex.get(productId);
-
-                if (resItem == null) {
-                    throw new IllegalStateException("No ReservationItem found for product_id " + productId);
-                }
-
-                if (resItem.getName() == null || resItem.getPrice() == null) {
-                    throw new IllegalStateException(
-                            "Reservation snapshot missing name/price for product_id " + productId);
-                }
-
-                BasketItemEntity basketItemEntity = new BasketItemEntity();
-                basketItemEntity.setBasketItemId(UUID.randomUUID());
-                basketItemEntity.setProductId(productId);
-                basketItemEntity.setAmount(basketItem.getAmount());
-
-                basketItemEntity.setName(resItem.getName());
-                basketItemEntity.setPrice(resItem.getPrice());
-                basketItemEntity.setShortDesc(resItem.getShortDescription());
-                basketItemEntity.setDescription(resItem.getDescription());
-                basketItemEntity.setProductType(resItem.getProductType());
-
-                itemEntities.add(basketItemEntity);
-            }
+            itemEntities.add(toBasketItemEntity(basketItem, resItem, productId));
         }
 
         basketEntity.setBasketItems(itemEntities);
-
         return basketEntity;
+    }
+
+    private ReservationItem requireReservationItem(final Map<UUID, ReservationItem> reservationIndex,
+                                                   final UUID productId) {
+        final ReservationItem resItem = reservationIndex.get(productId);
+        if (resItem == null) {
+            throw new IllegalStateException("No ReservationItem found for product_id " + productId);
+        }
+        return resItem;
+    }
+
+    private void validateSnapshotFields(final ReservationItem resItem, final UUID productId) {
+        if (resItem.getName() == null || resItem.getPrice() == null) {
+            throw new IllegalStateException("Reservation snapshot missing name/price for product_id " + productId);
+        }
+    }
+
+    private BasketItemEntity toBasketItemEntity(final BasketItem basketItem,
+                                                final ReservationItem resItem,
+                                                final UUID productId) {
+        BasketItemEntity entity = new BasketItemEntity();
+        entity.setBasketItemId(UUID.randomUUID());
+        entity.setProductId(productId);
+        entity.setAmount(basketItem.getAmount());
+
+        entity.setName(resItem.getName());
+
+        final Double price = resItem.getPrice();
+        if (price == null) {
+            throw new IllegalStateException("Reservation snapshot missing price for product_id " + productId);
+        }
+        entity.setPrice(price);
+
+        entity.setShortDesc(resItem.getShortDescription());
+        entity.setDescription(resItem.getDescription());
+        entity.setProductType(resItem.getProductType());
+
+        return entity;
     }
 
     /**
@@ -131,11 +138,11 @@ public class BasketMapper {
             if (resItem == null) {
                 throw new IllegalStateException("Missing reservation item for product_id " + productId);
             }
-            if (resItem.getPrice() == null) {
+            final Double price = resItem.getPrice();
+            if (price == null) {
                 throw new IllegalStateException("Missing price snapshot for product_id " + productId);
             }
-
-            total += basketItem.getAmount() * resItem.getPrice();
+            total += basketItem.getAmount() * price;
         }
 
         return total;

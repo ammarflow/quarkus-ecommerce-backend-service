@@ -79,9 +79,9 @@ public class CheckoutService implements CheckoutServiceApi {
 
         final Reservation reservation = reserveProductStock(basket);
 
-        final double totalAmount = calculateTotalAmount(basket, reservation);
+        final double totalAmount = round(calculateTotalAmount(basket, reservation));
 
-        final Transaction transaction = performPayment(userId, totalAmount);
+        final Transaction transaction = performPaymentWithCompensation(userId, totalAmount, reservation);
 
         final BasketEntity basketEntity = persistBasket(basket, userId, reservation, transaction, totalAmount);
 
@@ -132,6 +132,90 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
+     * Validates structure of an incoming basket payload.
+     *
+     * @param basket basket to validate
+     */
+    private void validateBasket(final Basket basket) {
+        if (basket == null) {
+            securityValidator.throwProblem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    "Basket payload must not be null"
+            );
+            return;
+        }
+
+        final List<BasketItem> items = basket.getBasketItems();
+        validateBasketItemsNotEmpty(items);
+
+        for (BasketItem item : items) {
+            validateBasketItem(item);
+        }
+    }
+
+    private void validateBasketItemsNotEmpty(final List<BasketItem> items) {
+        if (items == null || items.isEmpty()) {
+            securityValidator.throwProblem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    "basket_items must not be empty"
+            );
+        }
+    }
+
+    private void validateBasketItem(final BasketItem item) {
+        if (item == null) {
+            securityValidator.throwProblem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    "basket_items must not contain null entries"
+            );
+            return;
+        }
+
+        if (item.getAmount() == null || item.getAmount() <= 0) {
+            securityValidator.throwProblem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    "amount must be >= 1"
+            );
+            return;
+        }
+
+        if (item.getProduct() == null || item.getProduct().getProductId() == null) {
+            securityValidator.throwProblem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    "product.product_id must be set"
+            );
+        }
+    }
+
+    /**
+     * Builds a reservation object and calls Product Service.
+     *
+     * @param basket            incoming basket
+     * @param productServiceApi configured product client
+     * @return reservation response from the Product Service
+     * @throws ApiException on upstream errors
+     */
+    private Reservation createReservation(final Basket basket,
+                                          final ProductServiceApi productServiceApi) throws ApiException {
+
+        Reservation reservation = new Reservation();
+
+        for (BasketItem basketItem : basket.getBasketItems()) {
+            ReservationItem reservationItem = new ReservationItem();
+            reservationItem.setProductId(basketItem.getProduct().getProductId());
+            reservationItem.setQuantity(basketItem.getAmount());
+            reservation.addItemsItem(reservationItem);
+        }
+
+        return productServiceApi.reserveProducts(reservation);
+    }
+
+    /**
      * Builds a reservation and calls Product Service with proper error mapping.
      *
      * @param basket incoming Basket from the checkout request
@@ -163,6 +247,31 @@ public class CheckoutService implements CheckoutServiceApi {
             );
             return null;
         }
+    }
+
+    /**
+     * Cancels a product reservation in the Product Service.
+     *
+     * <p>This method must not hide the original checkout error. Any cancellation failure is logged only.</p>
+     *
+     * @param reservationId reservation id to cancel
+     */
+    private void cancelReservation(final UUID reservationId) {
+        if (reservationId == null) {
+            return;
+        }
+
+        try {
+            getProductServiceApi().deleteReservation(reservationId);
+            LOGGER.info("Reservation cancelled, reservationId=" + reservationId);
+        } catch (ApiException e) {
+            LOGGER.log(Level.WARNING,
+                    "Could not cancel reservationId=" + reservationId + ": " + securityValidator.safeBody(e), e);
+        }
+    }
+
+    private double round(final double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     /**
@@ -217,15 +326,31 @@ public class CheckoutService implements CheckoutServiceApi {
      * @return created Transaction from the Payment Service
      */
     private Transaction performPayment(final UUID userId,
-                                       final double totalAmount) {
+                                       final double totalAmount) throws ApiException {
 
+        Transaction transaction = new Transaction();
+        transaction.setUserId(userId);
+        transaction.setAmount(totalAmount);
+        return getPaymentServiceApi().createTransaction(transaction);
+    }
+
+    /**
+     * Creates a transaction in the Payment Service and compensates by cancelling the product reservation
+     * if the payment request fails.
+     *
+     * @param userId      authenticated user id (from JWT)
+     * @param totalAmount amount to be charged
+     * @param reservation reservation returned by the Product Service (used for compensation)
+     * @return created Transaction from the Payment Service
+     */
+    private Transaction performPaymentWithCompensation(final UUID userId,
+                                                       final double totalAmount,
+                                                       final Reservation reservation) {
         try {
-            Transaction transaction = new Transaction();
-            transaction.setUserId(userId);
-            transaction.setAmount(totalAmount);
-            return getPaymentServiceApi().createTransaction(transaction);
-
+            return performPayment(userId, totalAmount);
         } catch (ApiException e) {
+            cancelReservation(reservation != null ? reservation.getReservationId() : null);
+
             securityValidator.logUpstreamError("PaymentService.createTransaction", e);
             securityValidator.throwProblem(
                     securityValidator.mapUpstreamToCheckoutStatus(e),
@@ -271,6 +396,8 @@ public class CheckoutService implements CheckoutServiceApi {
             return entity;
 
         } catch (PersistenceException e) {
+            cancelReservation(reservation != null ? reservation.getReservationId() : null);
+
             LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
             securityValidator.throwProblem(
                     Response.Status.SERVICE_UNAVAILABLE,
@@ -279,83 +406,6 @@ public class CheckoutService implements CheckoutServiceApi {
             );
             return null;
         }
-    }
-
-    /**
-     * Validates structure of an incoming basket payload.
-     *
-     * @param basket basket to validate
-     */
-    private void validateBasket(final Basket basket) {
-
-        if (basket == null) {
-            securityValidator.throwProblem(
-                    Response.Status.BAD_REQUEST,
-                    "Invalid basket",
-                    "Basket payload must not be null"
-            );
-            return;
-        }
-
-        final List<BasketItem> items = basket.getBasketItems();
-        if (items == null || items.isEmpty()) {
-            securityValidator.throwProblem(
-                    Response.Status.BAD_REQUEST,
-                    "Invalid basket",
-                    "basket_items must not be empty"
-            );
-            return;
-        }
-
-        for (BasketItem item : items) {
-            if (item == null) {
-                securityValidator.throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "basket_items must not contain null entries"
-                );
-                return;
-            }
-            if (item.getAmount() == null || item.getAmount() <= 0) {
-                securityValidator.throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "amount must be >= 1"
-                );
-                return;
-            }
-            if (item.getProduct() == null || item.getProduct().getProductId() == null) {
-                securityValidator.throwProblem(
-                        Response.Status.BAD_REQUEST,
-                        "Invalid basket",
-                        "product.product_id must be set"
-                );
-                return;
-            }
-        }
-    }
-
-    /**
-     * Builds a reservation object and calls Product Service.
-     *
-     * @param basket            incoming basket
-     * @param productServiceApi configured product client
-     * @return reservation response from the Product Service
-     * @throws ApiException on upstream errors
-     */
-    private Reservation createReservation(final Basket basket,
-                                          final ProductServiceApi productServiceApi) throws ApiException {
-
-        Reservation reservation = new Reservation();
-
-        for (BasketItem basketItem : basket.getBasketItems()) {
-            ReservationItem reservationItem = new ReservationItem();
-            reservationItem.setProductId(basketItem.getProduct().getProductId());
-            reservationItem.setQuantity(basketItem.getAmount());
-            reservation.addItemsItem(reservationItem);
-        }
-
-        return productServiceApi.reserveProducts(reservation);
     }
 
     /**
@@ -407,7 +457,9 @@ public class CheckoutService implements CheckoutServiceApi {
         apiClient.setBasePath(basePath);
 
         String serviceToken = getServiceToken();
-        apiClient.addDefaultHeader("Authorization", serviceToken);
+        if (serviceToken != null) {
+            apiClient.addDefaultHeader("Authorization", serviceToken);
+        }
 
         return apiClient;
     }
@@ -419,8 +471,7 @@ public class CheckoutService implements CheckoutServiceApi {
      */
     private String getServiceToken() {
         try {
-            String serviceToken = keycloakOidcClient.getClientToken();
-            return "Bearer " + serviceToken;
+            return "Bearer " + keycloakOidcClient.getClientToken();
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
             securityValidator.throwProblem(

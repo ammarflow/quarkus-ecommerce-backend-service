@@ -34,12 +34,6 @@ public class BasketEntity {
             orphanRemoval = true, fetch = FetchType.LAZY)
     private List<BasketItemEntity> basketItems = new ArrayList<>();
 
-    /**
-     * Default constructor required by JPA.
-     */
-    public BasketEntity() {
-    }
-
     public UUID getBasketId() {
         return basketId;
     }

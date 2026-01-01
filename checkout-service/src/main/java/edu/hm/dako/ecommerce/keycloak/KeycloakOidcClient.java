@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Logger;
 
@@ -35,11 +37,42 @@ public class KeycloakOidcClient {
      * Refresh the token this many seconds before it expires (safety buffer).
      */
     private static final long REFRESH_BUFFER_SECONDS = 30;
+
+    /**
+     * Fallback lifetime (in seconds) used when the token expiration cannot be extracted.
+     */
+    private static final long EXP_FALLBACK_SECONDS = 60;
+
+    /**
+     * Minimum number of dot-separated JWT parts expected (header.payload[.signature]).
+     */
+    private static final int JWT_MIN_PARTS = 2;
+
+    /**
+     * Index of the payload part in a dot-separated JWT string.
+     */
+    private static final int JWT_PAYLOAD_PART_INDEX = 1;
+
     /**
      * Ensures only one thread refreshes the token at a time.
      */
     private final ReentrantLock refreshLock = new ReentrantLock();
+
+    /**
+     * JSON mapper used to parse JWT payload data.
+     */
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /**
+     * Cached access token to avoid unnecessary refreshes.
+     */
+    private final AtomicReference<String> cachedAccessToken = new AtomicReference<>();
+
+    /**
+     * Cached token expiration time as epoch seconds.
+     */
+    private final AtomicLong cachedTokenExpEpochSeconds = new AtomicLong(0L);
+
     @ConfigProperty(name = "quarkus.oidc.auth-server-url")
     private String keycloakServerUrl;
     @ConfigProperty(name = "quarkus.oidc.client-id")
@@ -48,15 +81,6 @@ public class KeycloakOidcClient {
     private String keycloakClientSecret;
     @Inject
     private OidcClients oidcClients;
-    /**
-     * Cached raw access token (JWT) without the "Bearer " prefix.
-     */
-    private volatile String cachedAccessToken;
-
-    /**
-     * Expiry timestamp (epoch seconds) of the cached token (from JWT claim "exp").
-     */
-    private volatile long cachedTokenExpEpochSeconds;
 
     /**
      * Returns a service access token (client_credentials).
@@ -71,19 +95,22 @@ public class KeycloakOidcClient {
      */
     public String getClientToken() throws IOException {
         if (isTokenStillValid()) {
-            return cachedAccessToken;
+            return cachedAccessToken.get();
         }
         refreshLock.lock();
         try {
             if (isTokenStillValid()) {
-                return cachedAccessToken;
+                return cachedAccessToken.get();
             }
 
             String freshToken = fetchNewTokenFromKeycloak();
+            if (freshToken == null || freshToken.isBlank()) {
+                throw new IOException("Keycloak did not return an access token");
+            }
             long exp = extractExpEpochSeconds(freshToken);
 
-            cachedAccessToken = freshToken;
-            cachedTokenExpEpochSeconds = exp;
+            cachedAccessToken.set(freshToken);
+            cachedTokenExpEpochSeconds.set(exp);
 
             LOGGER.info("Fetched NEW service token (clientId=" + keycloakClientId + ", exp=" + exp + ")");
             return freshToken;
@@ -99,11 +126,13 @@ public class KeycloakOidcClient {
      * @return {@code true} if the cached token exists and is not close to expiry, otherwise {@code false}
      */
     private boolean isTokenStillValid() {
-        if (cachedAccessToken == null) {
+        final String token = cachedAccessToken.get();
+        if (token == null) {
             return false;
         }
-        long now = Instant.now().getEpochSecond();
-        return (cachedTokenExpEpochSeconds - REFRESH_BUFFER_SECONDS) > now;
+        final long now = Instant.now().getEpochSecond();
+        final long exp = cachedTokenExpEpochSeconds.get();
+        return (exp - REFRESH_BUFFER_SECONDS) > now;
     }
 
     /**
@@ -143,22 +172,22 @@ public class KeycloakOidcClient {
      * @return the expiry time as epoch seconds; falls back to "now + 60s" if no exp is present
      * @throws IOException if the payload cannot be parsed as JSON
      */
-    private long extractExpEpochSeconds(String jwt) throws IOException {
-        String[] parts = jwt.split("\\.");
-        if (parts.length < 2) {
-            return Instant.now().getEpochSecond() + 60;
+    private long extractExpEpochSeconds(final String jwt) throws IOException {
+        final String[] parts = jwt.split("\\.");
+        if (parts.length < JWT_MIN_PARTS) {
+            return Instant.now().getEpochSecond() + EXP_FALLBACK_SECONDS;
         }
 
-        String payloadJson = new String(
-                Base64.getUrlDecoder().decode(parts[1]),
+        final String payloadJson = new String(
+                Base64.getUrlDecoder().decode(parts[JWT_PAYLOAD_PART_INDEX]),
                 StandardCharsets.UTF_8
         );
 
-        JsonNode payload = objectMapper.readTree(payloadJson);
-        JsonNode expNode = payload.get("exp");
+        final JsonNode payload = objectMapper.readTree(payloadJson);
+        final JsonNode expNode = payload.get("exp");
 
         if (expNode == null || !expNode.isNumber()) {
-            return Instant.now().getEpochSecond() + 60;
+            return Instant.now().getEpochSecond() + EXP_FALLBACK_SECONDS;
         }
 
         return expNode.asLong();
