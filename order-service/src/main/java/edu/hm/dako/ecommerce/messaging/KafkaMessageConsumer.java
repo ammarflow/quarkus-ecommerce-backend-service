@@ -87,7 +87,7 @@ public class KafkaMessageConsumer {
             LOGGER.log(Level.SEVERE, "Failed to parse Kafka JSON", e);
         } catch (IOException | ApiException e) {
             LOGGER.log(Level.SEVERE, "Error during message processing: " + e.getMessage(), e);
-            throw new RuntimeException(e);
+            throw new IllegalStateException(e);
         }
     }
 

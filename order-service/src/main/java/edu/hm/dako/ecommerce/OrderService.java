@@ -88,15 +88,15 @@ public class OrderService implements OrderServiceApi {
 
         } catch (IOException e) {
             LOGGER.severe("Authentication with Keycloak failed: " + e.getMessage());
-            throw new RuntimeException("Internal Auth Error", e);
+            throw new IllegalStateException("Internal Auth Error", e);
         } catch (ApiException e) {
             LOGGER.severe("API Error during order creation: " + e.getResponseBody());
-            throw new RuntimeException("Upstream Service Failed: " + e.getMessage(), e);
+            throw new IllegalStateException("Upstream Service Failed: " + e.getMessage(), e);
         }
     }
 
     @Override
-    public void cancelOrder(UUID orderId, String authorizationHeaderValue) {
+    public void cancelOrder(final UUID orderId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
         UUID userId = securityValidator.getUserId();
 
