@@ -76,8 +76,6 @@ public class CheckoutService implements CheckoutServiceApi {
         validateBasket(basket);
 
         final UUID userId = securityValidator.getUserId();
-        LOGGER.info("initializeBasket for user=" + userId
-                + ", items=" + (basket.getBasketItems() != null ? basket.getBasketItems().size() : 0));
 
         final Reservation reservation = reserveProductStock(basket);
 
@@ -379,28 +377,6 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Creates a service access token using the client credentials grant.
-     *
-     * @return the Authorization header value in the form "Bearer {@code token}"
-     */
-    private String getServiceToken() {
-        try {
-            String serviceToken = keycloakOidcClient.createClientToken();
-            LOGGER.info("[CHK] SERVICE TOKEN:" + serviceToken);
-            return "Bearer " + serviceToken;
-        } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
-            securityValidator.throwProblem(
-                    Response.Status.INTERNAL_SERVER_ERROR,
-                    "Service authentication failed",
-                    "Could not obtain client token from Keycloak"
-            );
-
-            return null;
-        }
-    }
-
-    /**
      * Creates a client for the Payment Service.
      *
      * @return PaymentServiceApi client using a service token
@@ -434,5 +410,26 @@ public class CheckoutService implements CheckoutServiceApi {
         apiClient.addDefaultHeader("Authorization", serviceToken);
 
         return apiClient;
+    }
+
+    /**
+     * Creates a service access token using the client credentials grant.
+     *
+     * @return the Authorization header value in the form "Bearer {@code token}"
+     */
+    private String getServiceToken() {
+        try {
+            String serviceToken = keycloakOidcClient.getClientToken();
+            return "Bearer " + serviceToken;
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
+            securityValidator.throwProblem(
+                    Response.Status.INTERNAL_SERVER_ERROR,
+                    "Service authentication failed",
+                    "Could not obtain client token from Keycloak"
+            );
+
+            return null;
+        }
     }
 }
