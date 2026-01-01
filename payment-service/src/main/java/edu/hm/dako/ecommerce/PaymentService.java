@@ -12,6 +12,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import security.SecurityValidator;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -30,6 +31,10 @@ public class PaymentService implements PaymentServiceApi {
     private static final String ROLE_ORDER_SERVICE = "order-service";
     private static final String ROLE_CUSTOMER = "user";
 
+    private static final String STATUS_CANCELLED = "CANCELLED";
+    private static final String STATUS_PAID = "PAID";
+    private static final String STATUS_PENDING = "PENDING";
+
     @Inject
     private DBService dbService;
 
@@ -42,7 +47,7 @@ public class PaymentService implements PaymentServiceApi {
      * @param value The raw double value.
      * @return Rounded value.
      */
-    private double round(double value) {
+    private double round(final double value) {
         return Math.round(value * 100.0) / 100.0;
     }
 
@@ -79,24 +84,23 @@ public class PaymentService implements PaymentServiceApi {
      * @param authorizationHeaderValue JWT Bearer token.
      */
     @Override
-    public void cancelTransaction(UUID transactionId, final String authorizationHeaderValue) {
+    public void cancelTransaction(final UUID transactionId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
         securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
 
         TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
 
         if (transactionEntity == null) {
-            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction not found.");
+            throwProblem(Response.Status.NOT_FOUND, "Not Found", "Transaction unknown.");
             return;
         }
 
-        if ("CANCELLED".equals(transactionEntity.getStatus())) {
-            LOGGER.info("Transaction " + transactionId + " is already cancelled.");
+        if (STATUS_CANCELLED.equals(transactionEntity.getStatus())) {
+            LOGGER.info("Action skipped: Transaction " + transactionId + " is already CANCELLED.");
             return;
         }
 
         UserCreditEntity creditEntity = dbService.getUserCredit(transactionEntity.getUserId());
-
         if (creditEntity != null) {
             double newBalance = round(creditEntity.getBalance() + transactionEntity.getAmount());
             creditEntity.setBalance(newBalance);
@@ -105,7 +109,7 @@ public class PaymentService implements PaymentServiceApi {
                     + " | Action: Refunded " + transactionEntity.getAmount() + " to User " + transactionEntity.getUserId());
         }
 
-        transactionEntity.setStatus("CANCELLED");
+        transactionEntity.setStatus(STATUS_CANCELLED);
         dbService.saveTransaction(transactionEntity);
     }
 
@@ -136,7 +140,6 @@ public class PaymentService implements PaymentServiceApi {
         double amount = round(transaction.getAmount());
 
         UserCreditEntity credit = dbService.getUserCredit(targetUserId);
-
         if (credit == null || credit.getBalance() < amount) {
             throwProblem(Response.Status.FORBIDDEN, "Insufficient Funds", "User does not have enough credits.");
             return null;
@@ -149,7 +152,7 @@ public class PaymentService implements PaymentServiceApi {
         entity.setTransactionId(UUID.randomUUID().toString());
         entity.setUserId(targetUserId);
         entity.setAmount(amount);
-        entity.setStatus("PENDING");
+        entity.setStatus(STATUS_PENDING);
 
         dbService.saveTransaction(entity);
 
@@ -175,7 +178,7 @@ public class PaymentService implements PaymentServiceApi {
             Balance adminBalance = new Balance();
             adminBalance.setTotal(round(dbService.getTotalRevenue()));
 
-            var allTransactions = dbService.getAllTransactions();
+            List<TransactionEntity> allTransactions = dbService.getAllTransactions();
             LOGGER.info("Financial Audit: Found " + allTransactions.size() + " total transactions in history.");
 
             adminBalance.setTransactions(allTransactions.stream()
@@ -254,7 +257,7 @@ public class PaymentService implements PaymentServiceApi {
         if (transaction != null && transaction.getOrderId() != null) {
             entity.setOrderId(transaction.getOrderId().toString());
         }
-        entity.setStatus("PAID");
+        entity.setStatus(STATUS_PAID);
 
         dbService.saveTransaction(entity);
 
@@ -276,7 +279,10 @@ public class PaymentService implements PaymentServiceApi {
         dto.setUserId(UUID.fromString(entity.getUserId()));
         dto.setAmount(round(entity.getAmount()));
         dto.setStatus(entity.getStatus());
-        if (entity.getOrderId() != null) dto.setOrderId(UUID.fromString(entity.getOrderId()));
+
+        if (entity.getOrderId() != null) {
+            dto.setOrderId(UUID.fromString(entity.getOrderId()));
+        }
         return dto;
     }
 }
