@@ -250,10 +250,10 @@ public class AggregationService {
 
             } catch (ApiException e) {
                 LOGGER.log(Level.SEVERE, "Payment Service API Error: " + e.getCode(), e);
-                throw new WebApplicationException("Payment Service Error", Response.Status.BAD_GATEWAY);
+                throw new WebApplicationException("Payment Service Error", e, Response.Status.BAD_GATEWAY);
             } catch (ProcessingException e) {
                 LOGGER.log(Level.SEVERE, "Payment Service Unreachable", e);
-                throw new WebApplicationException("Payment Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+                throw new WebApplicationException("Payment Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
             }
         } else {
             throw new WebApplicationException("Role 'user' or 'webshopadmin' required", Response.Status.FORBIDDEN);

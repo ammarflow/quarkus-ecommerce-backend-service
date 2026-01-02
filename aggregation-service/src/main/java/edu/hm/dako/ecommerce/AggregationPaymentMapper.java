@@ -18,7 +18,7 @@ public class AggregationPaymentMapper {
      * @param value The value to round (can be null).
      * @return Rounded double or 0.0 if input was null.
      */
-    private double round(Double value) {
+    private double round(final Double value) {
         if (value == null) {
             return 0.0;
         }
