@@ -22,6 +22,7 @@ public class OrderMapper {
      * Maps a Basket to a new OrderEntity.
      *
      * @param basket The source basket from the Checkout Service.
+     * @param orderId The unique UUID to be assigned to the new order entity.
      * @return A populated OrderEntity.
      */
     public OrderEntity toEntity(final Basket basket, final UUID orderId) {

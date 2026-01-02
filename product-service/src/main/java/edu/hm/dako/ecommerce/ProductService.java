@@ -27,6 +27,8 @@ public class ProductService implements ProductServiceApi {
     private static final String ROLE_CHECKOUT_SERVICE = "checkout-service";
     private static final String ROLE_ORDER_SERVICE = "order-service";
 
+    private static final int MAX_PRICE_DECIMALS = 2;
+
     @Inject
     private DBService dbService;
 
@@ -116,7 +118,13 @@ public class ProductService implements ProductServiceApi {
         LOGGER.info("deleteReservation called: " + reservationId);
 
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
+        boolean isOrderService = securityValidator.userHasRole(ROLE_ORDER_SERVICE);
+        boolean isCheckoutService = securityValidator.userHasRole(ROLE_CHECKOUT_SERVICE);
+
+        if (!isOrderService && !isCheckoutService) {
+            LOGGER.warning("Access denied. User needs " + ROLE_ORDER_SERVICE + " or " + ROLE_CHECKOUT_SERVICE);
+            utils.throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Access Denied");
+        }
 
         ReservationEntity entity = dbService.findReservation(reservationId);
 
@@ -172,7 +180,7 @@ public class ProductService implements ProductServiceApi {
 
         if (dotIndex != -1) {
             int decimals = priceText.length() - dotIndex - 1;
-            if (decimals > 2) {
+            if (decimals > MAX_PRICE_DECIMALS) {
                 utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Price", "Price must not have more than 2 decimal places");
             }
         }

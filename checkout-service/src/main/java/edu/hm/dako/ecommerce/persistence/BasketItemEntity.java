@@ -40,12 +40,6 @@ public class BasketItemEntity {
     @JoinColumn(name = "basket_id", nullable = false)
     private BasketEntity basket;
 
-    /**
-     * Default constructor required by JPA.
-     */
-    public BasketItemEntity() {
-    }
-
     public UUID getBasketItemId() {
         return basketItemId;
     }
