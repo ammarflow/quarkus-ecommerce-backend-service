@@ -31,7 +31,7 @@ public class AggregationCartMapper {
      * @throws WebApplicationException if the cart is invalid (HTTP 400)
      */
     public Basket toBasket(final Cart cart) {
-        validateCart(cart);
+        requireCart(cart);
 
         final Basket basket = new Basket();
         final List<BasketItem> items = new ArrayList<>();
@@ -45,14 +45,14 @@ public class AggregationCartMapper {
     }
 
     /**
-     * Validates that the cart exists and contains at least one item.
+     * Ensures the cart exists and contains at least one item.
      *
      * @param cart frontend cart
      * @throws WebApplicationException if the cart is null/empty (HTTP 400)
      */
-    private void validateCart(final Cart cart) {
+    private void requireCart(final Cart cart) {
         if (cart == null || cart.getCartItems() == null || cart.getCartItems().isEmpty()) {
-            throwBadRequest("Cart is empty");
+            throw badRequest("Cart is empty");
         }
     }
 
@@ -64,17 +64,11 @@ public class AggregationCartMapper {
      * @throws WebApplicationException if the item is invalid (HTTP 400)
      */
     private BasketItem toBasketItem(final CartItem cartItem) {
-        if (cartItem == null) {
-            throwBadRequest("Cart contains null item");
-            return null;
-        }
-        if (cartItem.getProduct() == null) {
-            throwBadRequest("Cart item is missing product");
-            return null;
-        }
+        requireCartItem(cartItem);
+        requireCartItemProduct(cartItem);
 
         final UUID productId = parseProductId(cartItem.getProduct().getId());
-        validateAmount(cartItem.getAmount());
+        requirePositiveAmount(cartItem.getAmount());
 
         final Product product = new Product();
         product.setProductId(productId);
@@ -87,14 +81,38 @@ public class AggregationCartMapper {
     }
 
     /**
-     * Validates that the quantity is positive.
+     * Ensures the cart item is not null.
+     *
+     * @param cartItem frontend cart item
+     * @throws WebApplicationException if the item is null (HTTP 400)
+     */
+    private void requireCartItem(final CartItem cartItem) {
+        if (cartItem == null) {
+            throw badRequest("Cart contains null item");
+        }
+    }
+
+    /**
+     * Ensures the cart item contains a product.
+     *
+     * @param cartItem frontend cart item
+     * @throws WebApplicationException if the product is missing (HTTP 400)
+     */
+    private void requireCartItemProduct(final CartItem cartItem) {
+        if (cartItem.getProduct() == null) {
+            throw badRequest("Cart item is missing product");
+        }
+    }
+
+    /**
+     * Ensures the quantity is positive.
      *
      * @param amount requested quantity
      * @throws WebApplicationException if amount is <= 0 (HTTP 400)
      */
-    private void validateAmount(final int amount) {
+    private void requirePositiveAmount(final int amount) {
         if (amount <= 0) {
-            throwBadRequest("amount must be >= 1");
+            throw badRequest("amount must be >= 1");
         }
     }
 
@@ -107,7 +125,7 @@ public class AggregationCartMapper {
      */
     private UUID parseProductId(final String id) {
         if (id == null || id.isBlank()) {
-            throwBadRequest("Missing product id in cart item");
+            throw badRequest("Missing product id in cart item");
         }
 
         final String trimmed = id.trim();
@@ -122,12 +140,12 @@ public class AggregationCartMapper {
     }
 
     /**
-     * Throws an HTTP 400 WebApplicationException with the given message.
+     * Builds an HTTP 400 WebApplicationException with the given message.
      *
      * @param message error message
-     * @throws WebApplicationException always thrown (HTTP 400)
+     * @return WebApplicationException (HTTP 400)
      */
-    private void throwBadRequest(final String message) {
-        throw new WebApplicationException(message, Response.Status.BAD_REQUEST);
+    private WebApplicationException badRequest(final String message) {
+        return new WebApplicationException(message, Response.Status.BAD_REQUEST);
     }
 }

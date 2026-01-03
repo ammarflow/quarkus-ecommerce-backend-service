@@ -37,6 +37,8 @@ public class AggregationService {
     private AggregationOrderMapper orderMapper;
     @Inject
     private AggregationPaymentMapper paymentMapper;
+    @Inject
+    private ApiClientsFactory apiClientsFactory;
 
     /**
      * Returns the orders of the user identified by the JWT token.
@@ -191,7 +193,7 @@ public class AggregationService {
         LOGGER.info("Forwarding checkout to checkout-service for user=" + userName);
 
         try {
-            CheckoutServiceApi checkoutServiceApi = getCheckoutServiceApi(authorizationHeaderValue);
+            CheckoutServiceApi checkoutServiceApi = apiClientsFactory.getCheckoutServiceApi(authorizationHeaderValue);
             checkoutServiceApi.initializeBasket(basket);
 
         } catch (ApiException e) {
