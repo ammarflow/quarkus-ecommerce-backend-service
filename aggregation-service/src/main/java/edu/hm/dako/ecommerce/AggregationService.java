@@ -274,16 +274,6 @@ public class AggregationService {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
     }
 
-    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
-        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
-    }
-
-    private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
-        String productServiceUrl = "http://localhost:8082";
-        ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
-        return new ProductServiceApi(apiClient);
-    }
-
     private CheckoutServiceApi getCheckoutServiceApi(final String authorizationHeaderValue) {
         String checkoutServiceBasePath = "http://localhost:8083";
         ApiClient apiClient = getApiClient(checkoutServiceBasePath, authorizationHeaderValue);
