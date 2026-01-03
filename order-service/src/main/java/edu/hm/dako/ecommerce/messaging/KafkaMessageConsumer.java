@@ -15,10 +15,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
+import org.eclipse.microprofile.reactive.messaging.Message;
 
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -43,7 +45,6 @@ public class KafkaMessageConsumer {
 
     /**
      * Initializes the API client for the Checkout Service.
-     * Replaces the need for an external ApiClientsFactory.
      */
     @PostConstruct
     public void init() {
@@ -54,21 +55,23 @@ public class KafkaMessageConsumer {
 
     /**
      * Processes incoming basket events.
-     * Extracts the basket ID and fetches full details via REST.
+     * Uses manual acknowledgement for reliability.
      *
-     * @param messageData The JSON string containing the BasketEvent.
+     * @param message The Kafka message wrapper containing the JSON string.
+     * @return CompletionStage for manual ack.
      */
     @Blocking
     @Incoming("orders")
     @Transactional
-    public void process(final String messageData) {
+    public CompletionStage<Void> process(final Message<String> message) {
+        String messageData = message.getPayload();
         LOGGER.info("Kafka Message received: " + messageData);
         try {
             BasketEvent basketEvent = objectMapper.readValue(messageData, BasketEvent.class);
 
             if (basketEvent == null || basketEvent.getBasketId() == null) {
                 LOGGER.warning("Received invalid or null BasketEvent.");
-                return;
+                return message.ack();
             }
 
             UUID basketId = basketEvent.getBasketId();
@@ -85,10 +88,13 @@ public class KafkaMessageConsumer {
 
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Failed to parse Kafka JSON", e);
+            return message.ack();
         } catch (IOException | ApiException e) {
             LOGGER.log(Level.SEVERE, "Error during message processing: " + e.getMessage(), e);
             throw new IllegalStateException(e);
         }
+
+        return message.ack();
     }
 
     /**
