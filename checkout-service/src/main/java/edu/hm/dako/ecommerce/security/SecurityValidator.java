@@ -46,41 +46,43 @@ public class SecurityValidator {
 
         if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
             LOGGER.warning("validateToken: Missing or blank Authorization header");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Missing Authorization header");
-            return;
+            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Missing Authorization header");
         }
 
         if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
             LOGGER.warning("validateToken: Authorization header does not start with 'Bearer '");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized",
+            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized",
                     "Authorization header must start with 'Bearer '");
-            return;
         }
 
-        String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
+        final String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
         if (token.isEmpty()) {
             LOGGER.warning("validateToken: Bearer token is empty");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
-            return;
+            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
         }
-
-        if (!verifyThatUserIsLoggedIn()) {
+        final boolean loggedIn = verifyThatUserIsLoggedIn();
+        if (!loggedIn) {
             LOGGER.warning("validateToken: SecurityIdentity is anonymous or principal is missing");
-            throwProblem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
+            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
         }
     }
 
     /**
-     * Checks if the current user has the order-service role.
+     * Ensures the current identity has the order-service role.
      *
-     * @return true if the user has the required role
+     * @throws WebApplicationException if the role is missing
      */
-    public boolean verifyOrderServiceRole() {
-        boolean allowed = verifyThatUserIsLoggedIn() && identity.hasRole(ROLE_ORDER_SERVICE);
-        if (!allowed) {
-            LOGGER.warning("verifyOrderServiceRole: user is not in role '" + ROLE_ORDER_SERVICE + "'");
+    public void requireOrderServiceRole() {
+        if (!verifyThatUserIsLoggedIn()) {
+            LOGGER.warning("requireOrderServiceRole: no authenticated principal found");
+            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
         }
-        return allowed;
+
+        if (!identity.hasRole(ROLE_ORDER_SERVICE)) {
+            LOGGER.warning("requireOrderServiceRole: user is not in role '" + ROLE_ORDER_SERVICE + "'");
+            throw problem(Response.Status.FORBIDDEN, "Forbidden",
+                    "Only the Order Service is allowed to access this basket");
+        }
     }
 
     /**
@@ -89,20 +91,16 @@ public class SecurityValidator {
      * @return authenticated user UUID
      */
     public UUID getUserId() {
-        try {
-            String subject = jwt.getSubject();
-            
-            if (subject == null || subject.isBlank()) {
-                LOGGER.warning("getUserId: JWT subject is null or blank");
-                throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is missing");
-                return null;
-            }
-            return UUID.fromString(subject);
+        final String subject = jwt != null ? jwt.getSubject() : null;
 
+        if (subject == null || subject.isBlank()) {
+            throw problem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is missing");
+        }
+
+        try {
+            return UUID.fromString(subject);
         } catch (IllegalArgumentException e) {
-            LOGGER.warning("getUserId: JWT subject is not a valid UUID: " + e.getMessage());
-            throwProblem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is not a valid UUID");
-            return null;
+            throw problem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is not a valid UUID");
         }
     }
 
@@ -129,10 +127,11 @@ public class SecurityValidator {
      * @param status http status
      * @param title  title of problem
      * @param detail detail message
+     * @return exception that can be thrown to abort the request
      */
-    public void throwProblem(final Response.Status status,
-                             final String title,
-                             final String detail) {
+    public WebApplicationException problem(final Response.Status status,
+                                           final String title,
+                                           final String detail) {
 
         Problem problem = new Problem();
         problem.setStatus(status.getStatusCode());
@@ -140,7 +139,7 @@ public class SecurityValidator {
         problem.setDetail(detail);
         problem.setInstance(checkoutServiceBaseUrl);
 
-        throw new WebApplicationException(detail,
+        return new WebApplicationException(detail,
                 Response.status(status)
                         .entity(problem)
                         .type("application/problem+json")
