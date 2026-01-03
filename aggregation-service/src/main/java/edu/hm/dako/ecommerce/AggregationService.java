@@ -27,6 +27,10 @@ public class AggregationService {
 
     private static final Logger LOGGER = Logger.getLogger(AggregationService.class.getName());
     private static final String BEARER_PREFIX = "Bearer ";
+
+    private static final String ROLE_ADMIN = "webshopadmin";
+    private static final String ROLE_USER = "user";
+
     @Inject
     private SecurityIdentity identity;
     @Inject
@@ -244,24 +248,22 @@ public class AggregationService {
         // getting the balance is only possible for logged-in admin users
         validateToken(authorizationHeaderValue);
 
-        if (verifyThatUserIsInRole("webshopadmin") || verifyThatUserIsInRole("user")) {
-            LOGGER.info("Forwarding getBalance request to Payment Service");
-
+        if (verifyThatUserIsInRole(ROLE_ADMIN) || verifyThatUserIsInRole(ROLE_USER)) {
             try {
-                PaymentServiceApi api = getPaymentServiceApi(authorizationHeaderValue);
-                edu.hm.dako.payment.model.Balance clientBalance = api.getBalance();
+                final PaymentServiceApi api = apiClientsFactory.getPaymentServiceApi(authorizationHeaderValue);
+                final edu.hm.dako.payment.model.Balance clientBalance = api.getBalance();
                 return paymentMapper.toLocalBalance(clientBalance);
 
             } catch (ApiException e) {
-                LOGGER.log(Level.SEVERE, "Payment Service API Error: " + e.getCode(), e);
+                LOGGER.log(Level.SEVERE, "Payment Service API Error", e);
                 throw new WebApplicationException("Payment Service Error", e, Response.Status.BAD_GATEWAY);
             } catch (ProcessingException e) {
                 LOGGER.log(Level.SEVERE, "Payment Service Unreachable", e);
                 throw new WebApplicationException("Payment Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
             }
-        } else {
-            throw new WebApplicationException("Role 'user' or 'webshopadmin' required", Response.Status.FORBIDDEN);
         }
+
+        throw new WebApplicationException("Insufficient permissions", Response.Status.FORBIDDEN);
     }
 
     private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
@@ -270,10 +272,6 @@ public class AggregationService {
 
     private boolean verifyThatUserIsInRole(final String roleName) {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
-    }
-
-    private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
-        return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
     }
 
     private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
