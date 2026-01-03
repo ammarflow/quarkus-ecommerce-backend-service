@@ -86,7 +86,10 @@ public class PaymentService implements PaymentServiceApi {
     @Override
     public void cancelTransaction(final UUID transactionId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
-        securityValidator.ensureUserHasRole(ROLE_ORDER_SERVICE);
+
+        if (!securityValidator.hasRole(ROLE_ORDER_SERVICE) && !securityValidator.hasRole(ROLE_CHECKOUT_SERVICE)) {
+            throwProblem(Response.Status.FORBIDDEN, "Access Denied", "Required role: order-service or checkout-service");
+        }
 
         TransactionEntity transactionEntity = dbService.getTransaction(transactionId.toString());
         if (transactionEntity == null) {
