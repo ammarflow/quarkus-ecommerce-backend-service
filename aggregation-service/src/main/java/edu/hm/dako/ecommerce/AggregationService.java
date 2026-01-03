@@ -116,16 +116,16 @@ public class AggregationService {
     public List<Product> getProducts(@HeaderParam("Authorization") final String authorizationHeaderValue) {
         try {
             String token = authorizationHeaderValue != null ? authorizationHeaderValue : "";
-            ProductServiceApi api = getProductServiceApi(token);
+            ProductServiceApi api = apiClientsFactory.getProductServiceApi(token);
 
             List<edu.hm.dako.product.model.Product> clientProducts = api.getProducts().getItems();
 
             List<Product> localProducts = new ArrayList<>();
-            if (clientProducts != null) {
-                for (edu.hm.dako.product.model.Product clientProduct : clientProducts) {
-                    localProducts.add(productMapper.toLocalProduct(clientProduct));
-                }
+
+            for (edu.hm.dako.product.model.Product clientProduct : clientProducts) {
+                localProducts.add(productMapper.toLocalProduct(clientProduct));
             }
+
             return localProducts;
 
         } catch (ApiException e) {
@@ -156,7 +156,7 @@ public class AggregationService {
 
         try {
             LOGGER.info("Forwarding addProduct request to Product Service");
-            ProductServiceApi api = getProductServiceApi(authorizationHeaderValue);
+            ProductServiceApi api = apiClientsFactory.getProductServiceApi(authorizationHeaderValue);
 
             edu.hm.dako.product.model.Product clientProductInput = productMapper.toClientProduct(productData);
 
@@ -274,12 +274,6 @@ public class AggregationService {
 
     private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
         return new PaymentServiceApi(getApiClient("http://localhost:8081", authorizationHeaderValue));
-    }
-
-    private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
-        String productServiceUrl = "http://localhost:8082";
-        ApiClient apiClient = getApiClient(productServiceUrl, authorizationHeaderValue);
-        return new ProductServiceApi(apiClient);
     }
 
     private CheckoutServiceApi getCheckoutServiceApi(final String authorizationHeaderValue) {
