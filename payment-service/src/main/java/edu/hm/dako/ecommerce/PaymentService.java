@@ -76,9 +76,7 @@ public class PaymentService implements PaymentServiceApi {
     /**
      * Cancels an existing transaction and refunds the deducted amount to the user's credit balance.
      * Marks the transaction status as CANCELLED.
-     * <p>
      * Access: Restricted to Admins.
-     * </p>
      *
      * @param transactionId            The UUID of the transaction to cancel.
      * @param authorizationHeaderValue JWT Bearer token.
@@ -118,9 +116,7 @@ public class PaymentService implements PaymentServiceApi {
     /**
      * Creates a new payment transaction and deducts the amount from the user's balance.
      * This represents the PREPARE phase of the checkout process.
-     * <p>
      * Access: Restricted to the Checkout-Service.
-     * </p>
      *
      * @param transaction              Transaction details (userId, amount).
      * @param authorizationHeaderValue JWT Bearer token.
@@ -235,9 +231,7 @@ public class PaymentService implements PaymentServiceApi {
     /**
      * Finalizes a pending transaction by setting the order ID and marking it as PAID.
      * Represents the COMMIT phase of the checkout process.
-     * <p>
      * Access: Restricted to Order-Service or Admins.
-     * </p>
      *
      * @param transactionId            The UUID of the transaction to finalize.
      * @param transaction              Payload containing the orderId.
