@@ -4,7 +4,6 @@ import edu.hm.dako.ApiException;
 import edu.hm.dako.CheckoutServiceApi;
 import edu.hm.dako.ecommerce.calculation.BasketPricingCalculator;
 import edu.hm.dako.ecommerce.client.ApiClientsFactory;
-import edu.hm.dako.ecommerce.messaging.BasketEventPublisher;
 import edu.hm.dako.ecommerce.persistence.BasketEntity;
 import edu.hm.dako.ecommerce.persistence.BasketMapper;
 import edu.hm.dako.ecommerce.persistence.DBService;
@@ -37,9 +36,6 @@ import java.util.logging.Logger;
 public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
-
-    @Inject
-    private BasketEventPublisher basketEventPublisher;
 
     @Inject
     private DBService dbService;
@@ -84,19 +80,12 @@ public class CheckoutService implements CheckoutServiceApi {
 
         final BigDecimal totalAmount = calculateTotalAmount(basket, reservationIndex);
 
-        final Transaction transaction =
-                performPaymentWithCompensation(userId, totalAmount, reservation);
+        final Transaction transaction = performPaymentWithCompensation(userId, totalAmount);
 
         final BasketEntity basketEntity =
                 persistBasket(basket, userId, reservation, reservationIndex, transaction, totalAmount);
 
         final Basket result = basketMapper.toBasket(basketEntity);
-
-        publishBasketEventOrCompensate(
-                result.getBasketId(),
-                basketEntity.getReservationId(),
-                basketEntity.getPaymentId()
-        );
 
         LOGGER.info("Basket created, basketId=" + result.getBasketId()
                 + ", totalAmount=" + totalAmount.toPlainString());
@@ -248,27 +237,6 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Cancels a product reservation in the Product Service.
-     *
-     * <p>This method must not hide the original checkout error. Any cancellation failure is logged only.</p>
-     *
-     * @param reservationId reservation id to cancel
-     */
-    private void cancelReservation(final UUID reservationId) {
-        if (reservationId == null) {
-            return;
-        }
-
-        try {
-            apiClientsFactory.getProductServiceApi().deleteReservation(reservationId);
-            LOGGER.info("Reservation cancelled, reservationId=" + reservationId);
-        } catch (ApiException e) {
-            LOGGER.log(Level.WARNING,
-                    "Could not cancel reservationId=" + reservationId + ": " + securityValidator.safeBody(e), e);
-        }
-    }
-
-    /**
      * Validates basket vs. reservation snapshot and builds an index for mapping/pricing.
      *
      * @param basket      incoming basket payload
@@ -345,22 +313,16 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Creates a transaction in the Payment Service and compensates by cancelling the product reservation
-     * if the payment request fails.
+     * Creates a transaction in the Payment Service and maps upstream errors responses.
      *
      * @param userId      authenticated user id (from JWT)
      * @param totalAmount amount to be charged
-     * @param reservation reservation returned by the Product Service (used for compensation)
      * @return created Transaction from the Payment Service
      */
-    private Transaction performPaymentWithCompensation(final UUID userId,
-                                                       final BigDecimal totalAmount,
-                                                       final Reservation reservation) {
+    private Transaction performPaymentWithCompensation(final UUID userId, final BigDecimal totalAmount) {
         try {
             return performPayment(userId, totalAmount);
         } catch (ApiException e) {
-            cancelReservation(reservation != null ? reservation.getReservationId() : null);
-
             securityValidator.logUpstreamError("PaymentService.createTransaction", e);
             throw securityValidator.problem(
                     securityValidator.mapUpstreamToCheckoutStatus(e),
@@ -410,7 +372,7 @@ public class CheckoutService implements CheckoutServiceApi {
                 basket, userId, reservationIndex, totalAmount, reservationId, transactionId
         );
 
-        persistBasketEntity(entity, reservationId, transactionId);
+        persistBasketEntity(entity, transactionId);
 
         return entity;
     }
@@ -470,7 +432,6 @@ public class CheckoutService implements CheckoutServiceApi {
                     e.getMessage(), e);
 
         } catch (IllegalStateException e) {
-            cancelReservation(reservationId);
             cancelPayment(transactionId);
 
             LOGGER.log(Level.WARNING, "Invalid reservation snapshot while building basket entity", e);
@@ -484,18 +445,14 @@ public class CheckoutService implements CheckoutServiceApi {
      * Persists the basket entity in the database.
      *
      * @param entity        basket entity to persist
-     * @param reservationId reservation id used for compensation on failure
      * @param transactionId transaction id used for compensation on failure
      * @throws jakarta.ws.rs.WebApplicationException if persistence fails
      */
-    private void persistBasketEntity(final BasketEntity entity,
-                                     final UUID reservationId,
-                                     final UUID transactionId) {
+    private void persistBasketEntity(final BasketEntity entity, final UUID transactionId) {
         try {
             dbService.createBasket(entity);
 
         } catch (PersistenceException e) {
-            cancelReservation(reservationId);
             cancelPayment(transactionId);
 
             LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
@@ -525,43 +482,5 @@ public class CheckoutService implements CheckoutServiceApi {
                     "Payment Service did not return a transaction_id");
         }
         return transactionId;
-    }
-
-    /**
-     * Publishes a basket event to the messaging system.
-     *
-     * <p>If publishing fails, this method compensates by cancelling the product reservation
-     * and the payment to keep the checkout process consistent.</p>
-     *
-     * @param basketId      the basket identifier to publish (must not be {@code null})
-     * @param reservationId the reservation identifier to cancel on failure (perhaps {@code null})
-     * @param paymentId     the payment transaction identifier to cancel on failure (perhaps {@code null})
-     * @throws jakarta.ws.rs.WebApplicationException if {@code basketId} is {@code null} or if publishing fails
-     */
-    private void publishBasketEventOrCompensate(final UUID basketId,
-                                                final UUID reservationId,
-                                                final UUID paymentId) {
-        if (basketId == null) {
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
-                    "Invalid basket",
-                    "basket_id must not be null"
-            );
-        }
-
-        try {
-            basketEventPublisher.publishBasketEvent(basketId);
-        } catch (IllegalStateException e) {
-            cancelReservation(reservationId);
-            cancelPayment(paymentId);
-
-            LOGGER.log(Level.WARNING, "Event publishing failed, compensated reservation/payment", e);
-
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
-                    "Event publishing failed",
-                    "Could not publish basket event", e
-            );
-        }
     }
 }
