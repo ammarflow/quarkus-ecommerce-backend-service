@@ -1,6 +1,5 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
@@ -58,7 +57,7 @@ public class AggregationService {
         validateToken(authorizationHeaderValue);
 
         try {
-            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final OrderServiceApi api = apiClientsFactory.getOrderServiceApi(authorizationHeaderValue);
             final List<edu.hm.dako.order.model.Order> clientOrders = api.getOrders().getOrders();
 
             final List<Order> result = new ArrayList<>();
@@ -93,7 +92,7 @@ public class AggregationService {
 
         try {
             LOGGER.info("Forwarding cancelOrder to Order Service: " + orderData.getOrderId());
-            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final OrderServiceApi api = apiClientsFactory.getOrderServiceApi(authorizationHeaderValue);
 
             api.cancelOrder(UUID.fromString(orderData.getOrderId()));
 
@@ -272,18 +271,5 @@ public class AggregationService {
 
     private boolean verifyThatUserIsInRole(final String roleName) {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
-    }
-
-    private OrderServiceApi getOrderServiceApi(final String authorizationHeaderValue) {
-        return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
-    }
-
-    private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
-        ApiClient apiClient = new ApiClient();
-        if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {
-            apiClient.addDefaultHeader("Authorization", authorizationHeaderValue);
-        }
-        apiClient.setBasePath(basePath);
-        return apiClient;
     }
 }
