@@ -109,7 +109,7 @@ public class BasketMapper {
 
         entity.setName(Objects.requireNonNull(resItem.getName(),
                 "Missing snapshot name for product_id " + productId));
-        
+
         final double price = Objects.requireNonNull(resItem.getPrice(),
                 "Missing snapshot price for product_id " + productId
         );
@@ -125,7 +125,7 @@ public class BasketMapper {
     /**
      * Converts basket item entities to API basket items.
      *
-     * @param entities list of stored basket item entities (perhaps null)
+     * @param entities list of stored basket item entities (maybe null)
      * @return mapped basket items (never null)
      */
     private List<BasketItem> toBasketItems(final List<BasketItemEntity> entities) {

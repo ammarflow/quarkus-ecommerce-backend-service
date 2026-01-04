@@ -201,11 +201,12 @@ public class AggregationService {
             checkoutServiceApi.initializeBasket(basket);
 
         } catch (ApiException e) {
-            LOGGER.log(Level.SEVERE,
-                    "Checkout service call failed, status=" + e.getCode()
-                            + ", response=" + e.getResponseBody(), e);
-
-            throw new WebApplicationException("Checkout service error", e, Response.Status.BAD_GATEWAY);
+            int code = e.getCode();
+            Response.Status status = Response.Status.fromStatusCode(code);
+            if (status == null) {
+                status = Response.Status.BAD_GATEWAY;
+            }
+            throw new WebApplicationException("Checkout service error: " + e.getMessage(), e, status);
         }
     }
 
@@ -266,8 +267,11 @@ public class AggregationService {
         throw new WebApplicationException("Insufficient permissions", Response.Status.FORBIDDEN);
     }
 
-    private boolean verifyThatUserIsLoggedIn() throws WebApplicationException {
-        return identity != null && !identity.isAnonymous() && identity.getPrincipal().getName() != null;
+    private boolean verifyThatUserIsLoggedIn() {
+        return identity != null
+                && !identity.isAnonymous()
+                && identity.getPrincipal() != null
+                && identity.getPrincipal().getName() != null;
     }
 
     private boolean verifyThatUserIsInRole(final String roleName) {
