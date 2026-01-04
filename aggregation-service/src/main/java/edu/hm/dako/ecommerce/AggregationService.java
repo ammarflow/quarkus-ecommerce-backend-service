@@ -1,6 +1,5 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.checkout.CheckoutServiceApi;
 import edu.hm.dako.checkout.model.Basket;
@@ -58,7 +57,7 @@ public class AggregationService {
         validateToken(authorizationHeaderValue);
 
         try {
-            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final OrderServiceApi api = apiClientsFactory.getOrderServiceApi(authorizationHeaderValue);
             final List<edu.hm.dako.order.model.Order> clientOrders = api.getOrders().getOrders();
 
             final List<Order> result = new ArrayList<>();
@@ -68,11 +67,11 @@ public class AggregationService {
             return result;
 
         } catch (ApiException e) {
-            LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
-            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);
+            LOGGER.log(Level.SEVERE, "Order Service API Error", e);
+            throw new WebApplicationException("Order Service API Error", e, Response.Status.BAD_GATEWAY);
         } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
+            throw new WebApplicationException("Order Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -93,19 +92,18 @@ public class AggregationService {
 
         try {
             LOGGER.info("Forwarding cancelOrder to Order Service: " + orderData.getOrderId());
-            final OrderServiceApi api = getOrderServiceApi(authorizationHeaderValue);
+            final OrderServiceApi api = apiClientsFactory.getOrderServiceApi(authorizationHeaderValue);
 
             api.cancelOrder(UUID.fromString(orderData.getOrderId()));
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Failed to cancel order: " + e.getCode(), e);
-            throw new WebApplicationException("Could not cancel order: " + e.getMessage(), e,
-                    Response.Status.fromStatusCode(e.getCode()));
+            throw new WebApplicationException("Could not cancel order: ", e, Response.Status.BAD_GATEWAY);
         } catch (IllegalArgumentException e) {
-            throw new WebApplicationException("Invalid UUID format", Response.Status.BAD_REQUEST);
+            throw new WebApplicationException("Invalid UUID format", e, Response.Status.BAD_REQUEST);
         } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+            throw new WebApplicationException("Order Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -272,24 +270,5 @@ public class AggregationService {
 
     private boolean verifyThatUserIsInRole(final String roleName) {
         return verifyThatUserIsLoggedIn() && identity.hasRole(roleName);
-    }
-
-    private CheckoutServiceApi getCheckoutServiceApi(final String authorizationHeaderValue) {
-        String checkoutServiceBasePath = "http://localhost:8083";
-        ApiClient apiClient = getApiClient(checkoutServiceBasePath, authorizationHeaderValue);
-        return new CheckoutServiceApi(apiClient);
-    }
-
-    private OrderServiceApi getOrderServiceApi(final String authorizationHeaderValue) {
-        return new OrderServiceApi(getApiClient("http://localhost:8084", authorizationHeaderValue));
-    }
-
-    private ApiClient getApiClient(final String basePath, final String authorizationHeaderValue) {
-        ApiClient apiClient = new ApiClient();
-        if (authorizationHeaderValue != null && !authorizationHeaderValue.isBlank()) {
-            apiClient.addDefaultHeader("Authorization", authorizationHeaderValue);
-        }
-        apiClient.setBasePath(basePath);
-        return apiClient;
     }
 }

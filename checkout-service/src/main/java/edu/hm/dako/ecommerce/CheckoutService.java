@@ -1,17 +1,17 @@
 package edu.hm.dako.ecommerce;
 
-import edu.hm.dako.ApiClient;
 import edu.hm.dako.ApiException;
 import edu.hm.dako.CheckoutServiceApi;
-import edu.hm.dako.ecommerce.keycloak.KeycloakOidcClient;
+import edu.hm.dako.ecommerce.calculation.BasketPricingCalculator;
+import edu.hm.dako.ecommerce.client.ApiClientsFactory;
 import edu.hm.dako.ecommerce.messaging.BasketEventPublisher;
 import edu.hm.dako.ecommerce.persistence.BasketEntity;
 import edu.hm.dako.ecommerce.persistence.BasketMapper;
 import edu.hm.dako.ecommerce.persistence.DBService;
 import edu.hm.dako.ecommerce.security.SecurityValidator;
+import edu.hm.dako.ecommerce.validation.ReservationSnapshotValidator;
 import edu.hm.dako.model.Basket;
 import edu.hm.dako.model.BasketItem;
-import edu.hm.dako.payment.PaymentServiceApi;
 import edu.hm.dako.payment.model.Transaction;
 import edu.hm.dako.product.ProductServiceApi;
 import edu.hm.dako.product.model.Reservation;
@@ -21,12 +21,11 @@ import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -39,17 +38,8 @@ public class CheckoutService implements CheckoutServiceApi {
 
     private static final Logger LOGGER = Logger.getLogger(CheckoutService.class.getName());
 
-    @ConfigProperty(name = "checkout.payment-service.base-url")
-    private String paymentServiceBaseUrl;
-
-    @ConfigProperty(name = "checkout.product-service.base-url")
-    private String productServiceBaseUrl;
-
     @Inject
     private BasketEventPublisher basketEventPublisher;
-
-    @Inject
-    private KeycloakOidcClient keycloakOidcClient;
 
     @Inject
     private DBService dbService;
@@ -59,6 +49,16 @@ public class CheckoutService implements CheckoutServiceApi {
 
     @Inject
     private SecurityValidator securityValidator;
+
+    @Inject
+    private ApiClientsFactory apiClientsFactory;
+
+    @Inject
+    private ReservationSnapshotValidator reservationSnapshotValidator;
+
+    @Inject
+    private BasketPricingCalculator basketPricingCalculator;
+
 
     /**
      * Creates and persists a new basket for the authenticated user.
@@ -78,12 +78,17 @@ public class CheckoutService implements CheckoutServiceApi {
         final UUID userId = securityValidator.getUserId();
 
         final Reservation reservation = reserveProductStock(basket);
-        final BigDecimal totalAmount = calculateTotalAmount(basket, reservation);
 
-        final Transaction transaction = performPaymentWithCompensation(userId, totalAmount, reservation);
+        final Map<UUID, ReservationItem> reservationIndex =
+                buildReservationIndexOrFail(basket, reservation);
+
+        final BigDecimal totalAmount = calculateTotalAmount(basket, reservationIndex);
+
+        final Transaction transaction =
+                performPaymentWithCompensation(userId, totalAmount, reservation);
 
         final BasketEntity basketEntity =
-                persistBasket(basket, userId, reservation, transaction, totalAmount);
+                persistBasket(basket, userId, reservation, reservationIndex, transaction, totalAmount);
 
         final Basket result = basketMapper.toBasket(basketEntity);
 
@@ -218,7 +223,7 @@ public class CheckoutService implements CheckoutServiceApi {
     private Reservation reserveProductStock(final Basket basket) {
 
         try {
-            ProductServiceApi productServiceApi = getProductServiceApi();
+            ProductServiceApi productServiceApi = apiClientsFactory.getProductServiceApi();
             Reservation reservation = createReservation(basket, productServiceApi);
 
             if (reservation == null || reservation.getReservationId() == null) {
@@ -236,7 +241,8 @@ public class CheckoutService implements CheckoutServiceApi {
             throw securityValidator.problem(
                     securityValidator.mapUpstreamToCheckoutStatus(e),
                     "Product reservation failed",
-                    "Could not reserve product stock: " + securityValidator.safeBody(e)
+                    "Could not reserve product stock: " + securityValidator.safeBody(e),
+                    e
             );
         }
     }
@@ -254,7 +260,7 @@ public class CheckoutService implements CheckoutServiceApi {
         }
 
         try {
-            getProductServiceApi().deleteReservation(reservationId);
+            apiClientsFactory.getProductServiceApi().deleteReservation(reservationId);
             LOGGER.info("Reservation cancelled, reservationId=" + reservationId);
         } catch (ApiException e) {
             LOGGER.log(Level.WARNING,
@@ -263,32 +269,51 @@ public class CheckoutService implements CheckoutServiceApi {
     }
 
     /**
-     * Validates the reservation snapshot and calculates the total amount.
+     * Validates basket vs. reservation snapshot and builds an index for mapping/pricing.
      *
-     * @param basket      incoming Basket from the client
-     * @param reservation Reservation returned by the Product Service
-     * @return total amount to be charged for this basket
+     * @param basket      incoming basket payload
+     * @param reservation reservation snapshot returned by Product Service
+     * @return reservation items indexed by product id
+     * @throws jakarta.ws.rs.WebApplicationException if validation fails
      */
-    private BigDecimal calculateTotalAmount(final Basket basket, final Reservation reservation) {
-
+    private Map<UUID, ReservationItem> buildReservationIndexOrFail(final Basket basket,
+                                                                   final Reservation reservation) {
         try {
-            basketMapper.validateReservationSnapshot(basket, reservation);
+            return reservationSnapshotValidator.validateAndToIndex(basket, reservation);
+        } catch (IllegalArgumentException e) {
+            throw securityValidator.problem(
+                    Response.Status.BAD_REQUEST,
+                    "Invalid basket",
+                    e.getMessage(), e
+            );
         } catch (IllegalStateException e) {
             throw securityValidator.problem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Invalid reservation snapshot",
-                    e.getMessage()
+                    e.getMessage(), e
             );
         }
+    }
+
+    /**
+     * Calculates the total amount using the validated reservation index.
+     *
+     * @param basket           incoming basket payload
+     * @param reservationIndex reservation items indexed by product id (validated)
+     * @return total amount to be charged
+     * @throws jakarta.ws.rs.WebApplicationException if pricing fails or total is invalid
+     */
+    private BigDecimal calculateTotalAmount(final Basket basket,
+                                            final Map<UUID, ReservationItem> reservationIndex) {
 
         final double total;
         try {
-            total = basketMapper.calculateTotalAmountFromReservation(basket, reservation);
+            total = basketPricingCalculator.calculateTotal(basket, reservationIndex);
         } catch (IllegalStateException e) {
             throw securityValidator.problem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Pricing data missing",
-                    e.getMessage()
+                    e.getMessage(), e
             );
         }
 
@@ -316,7 +341,7 @@ public class CheckoutService implements CheckoutServiceApi {
         Transaction transaction = new Transaction();
         transaction.setUserId(userId);
         transaction.setAmount(totalAmount.doubleValue());
-        return getPaymentServiceApi().createTransaction(transaction);
+        return apiClientsFactory.getPaymentServiceApi().createTransaction(transaction);
     }
 
     /**
@@ -340,7 +365,8 @@ public class CheckoutService implements CheckoutServiceApi {
             throw securityValidator.problem(
                     securityValidator.mapUpstreamToCheckoutStatus(e),
                     "Payment failed",
-                    "Payment was rejected: " + securityValidator.safeBody(e)
+                    "Payment was rejected: " + securityValidator.safeBody(e),
+                    e
             );
         }
     }
@@ -351,7 +377,7 @@ public class CheckoutService implements CheckoutServiceApi {
         }
 
         try {
-            getPaymentServiceApi().cancelTransaction(transactionId);
+            apiClientsFactory.getPaymentServiceApi().cancelTransaction(transactionId);
             LOGGER.info("Payment cancelled, transactionId=" + transactionId);
         } catch (ApiException e) {
             LOGGER.log(Level.WARNING,
@@ -362,77 +388,143 @@ public class CheckoutService implements CheckoutServiceApi {
     /**
      * Builds and persists the BasketEntity.
      *
-     * @param basket      incoming Basket from the client
-     * @param userId      authenticated user's UUID
-     * @param reservation Reservation returned by the Product Service
-     * @param transaction Transaction returned by the Payment Service
-     * @param totalAmount total amount of the basket
+     * @param basket           incoming Basket from the client
+     * @param userId           authenticated user's UUID
+     * @param reservation      Reservation returned by the Product Service
+     * @param reservationIndex reservation items indexed by product id (validated snapshot)
+     * @param transaction      Transaction returned by the Payment Service
+     * @param totalAmount      total amount of the basket
      * @return persisted BasketEntity
      */
     private BasketEntity persistBasket(final Basket basket,
                                        final UUID userId,
                                        final Reservation reservation,
+                                       final Map<UUID, ReservationItem> reservationIndex,
                                        final Transaction transaction,
                                        final BigDecimal totalAmount) {
 
-        if (reservation == null || reservation.getReservationId() == null) {
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
+        final UUID reservationId = requireReservationId(reservation);
+        final UUID transactionId = requireTransactionId(transaction);
+
+        final BasketEntity entity = buildBasketEntity(
+                basket, userId, reservationIndex, totalAmount, reservationId, transactionId
+        );
+
+        persistBasketEntity(entity, reservationId, transactionId);
+
+        return entity;
+    }
+
+    /**
+     * Ensures the reservation and its id are present.
+     *
+     * @param reservation reservation returned by the Product Service
+     * @return reservation id
+     * @throws jakarta.ws.rs.WebApplicationException if reservation or id is missing
+     */
+    private UUID requireReservationId(final Reservation reservation) {
+        if (reservation == null) {
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
                     "Invalid reservation response",
-                    "Product Service did not return a reservation_id"
-            );
+                    "Reservation must not be null");
         }
-
-        if (transaction == null || transaction.getTransactionId() == null) {
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
-                    "Invalid payment response",
-                    "Payment Service did not return a transaction_id"
-            );
-        }
-
         final UUID reservationId = reservation.getReservationId();
-        final UUID transactionId = transaction.getTransactionId();
+        if (reservationId == null) {
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid reservation response",
+                    "Product Service did not return a reservation_id");
+        }
+        return reservationId;
+    }
 
+    /**
+     * Builds a BasketEntity from request data and reservation snapshot index.
+     *
+     * @param basket           incoming basket payload
+     * @param userId           authenticated user id
+     * @param reservationIndex reservation items indexed by product id (validated)
+     * @param totalAmount      calculated total amount
+     * @param reservationId    reservation id to store in the entity
+     * @param transactionId    payment transaction id to store in the entity
+     * @return fully populated BasketEntity
+     * @throws jakarta.ws.rs.WebApplicationException if mapping fails
+     */
+    private BasketEntity buildBasketEntity(final Basket basket,
+                                           final UUID userId,
+                                           final Map<UUID, ReservationItem> reservationIndex,
+                                           final BigDecimal totalAmount,
+                                           final UUID reservationId,
+                                           final UUID transactionId) {
         try {
-            BasketEntity entity = basketMapper.toBasketEntity(basket, userId, reservation);
+
+            final BasketEntity entity = basketMapper.toBasketEntity(basket, userId, reservationIndex);
             entity.setReservationId(reservationId);
             entity.setPaymentId(transactionId);
             entity.setTotalPrice(totalAmount.doubleValue());
-
-            dbService.createBasket(entity);
             return entity;
 
         } catch (IllegalArgumentException e) {
-            LOGGER.log(Level.WARNING, "Invalid basket payload while persisting basket", e);
-            throw securityValidator.problem(
-                    Response.Status.BAD_REQUEST,
+            LOGGER.log(Level.WARNING, "Invalid basket payload while building basket entity", e);
+            throw securityValidator.problem(Response.Status.BAD_REQUEST,
                     "Invalid basket",
-                    e.getMessage()
-            );
+                    e.getMessage(), e);
 
         } catch (IllegalStateException e) {
             cancelReservation(reservationId);
             cancelPayment(transactionId);
 
-            LOGGER.log(Level.WARNING, "Invalid reservation snapshot while persisting basket", e);
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
+            LOGGER.log(Level.WARNING, "Invalid reservation snapshot while building basket entity", e);
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
                     "Invalid reservation snapshot",
-                    e.getMessage()
-            );
+                    e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Persists the basket entity in the database.
+     *
+     * @param entity        basket entity to persist
+     * @param reservationId reservation id used for compensation on failure
+     * @param transactionId transaction id used for compensation on failure
+     * @throws jakarta.ws.rs.WebApplicationException if persistence fails
+     */
+    private void persistBasketEntity(final BasketEntity entity,
+                                     final UUID reservationId,
+                                     final UUID transactionId) {
+        try {
+            dbService.createBasket(entity);
 
         } catch (PersistenceException e) {
             cancelReservation(reservationId);
             cancelPayment(transactionId);
 
             LOGGER.log(Level.SEVERE, "Persisting basket failed", e);
-            throw securityValidator.problem(
-                    Response.Status.SERVICE_UNAVAILABLE,
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
                     "Persistence failed",
-                    "Could not store basket"
-            );
+                    "Could not store basket", e);
         }
+    }
+
+    /**
+     * Ensures the transaction and its id are present.
+     *
+     * @param transaction transaction returned by the Payment Service
+     * @return transaction id
+     * @throws jakarta.ws.rs.WebApplicationException if transaction or id is missing
+     */
+    private UUID requireTransactionId(final Transaction transaction) {
+        if (transaction == null) {
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid payment response",
+                    "Transaction must not be null");
+        }
+        final UUID transactionId = transaction.getTransactionId();
+        if (transactionId == null) {
+            throw securityValidator.problem(Response.Status.SERVICE_UNAVAILABLE,
+                    "Invalid payment response",
+                    "Payment Service did not return a transaction_id");
+        }
+        return transactionId;
     }
 
     /**
@@ -468,61 +560,7 @@ public class CheckoutService implements CheckoutServiceApi {
             throw securityValidator.problem(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "Event publishing failed",
-                    "Could not publish basket event"
-            );
-        }
-    }
-
-    /**
-     * Creates a client for the Payment Service.
-     *
-     * @return PaymentServiceApi client using a service token
-     */
-    private PaymentServiceApi getPaymentServiceApi() {
-        ApiClient apiClient = getApiClient(paymentServiceBaseUrl);
-        return new PaymentServiceApi(apiClient);
-    }
-
-    /**
-     * Creates a client for the Product Service.
-     *
-     * @return ProductServiceApi client using a service token
-     */
-    private ProductServiceApi getProductServiceApi() {
-        ApiClient apiClient = getApiClient(productServiceBaseUrl);
-        return new ProductServiceApi(apiClient);
-    }
-
-    /**
-     * Creates an ApiClient for a downstream service, using a service token.
-     *
-     * @param basePath base URL of the target service
-     * @return configured ApiClient instance
-     */
-    private ApiClient getApiClient(final String basePath) {
-        ApiClient apiClient = new ApiClient();
-        apiClient.setBasePath(basePath);
-
-        String serviceToken = getServiceToken();
-        apiClient.addDefaultHeader("Authorization", serviceToken);
-
-        return apiClient;
-    }
-
-    /**
-     * Creates a service access token using the client credentials grant.
-     *
-     * @return the Authorization header value in the form "Bearer {@code token}"
-     */
-    private String getServiceToken() {
-        try {
-            return "Bearer " + keycloakOidcClient.getClientToken();
-        } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to obtain client token from Keycloak", e);
-            throw securityValidator.problem(
-                    Response.Status.INTERNAL_SERVER_ERROR,
-                    "Service authentication failed",
-                    "Could not obtain client token from Keycloak"
+                    "Could not publish basket event", e
             );
         }
     }

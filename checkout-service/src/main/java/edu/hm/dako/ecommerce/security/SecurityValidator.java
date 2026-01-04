@@ -43,28 +43,88 @@ public class SecurityValidator {
      * @param authorizationHeaderValue Authorization header
      */
     public void validateToken(final String authorizationHeaderValue) {
+        requireAuthorizationHeader(authorizationHeaderValue);
+        requireBearerPrefix(authorizationHeaderValue);
 
+        final String token = extractBearerToken(authorizationHeaderValue);
+        requireNonEmptyToken(token);
+
+        requireLoggedIn();
+    }
+
+    /**
+     * Requires a non-blank Authorization header.
+     *
+     * @param authorizationHeaderValue raw Authorization header value
+     * @throws WebApplicationException if missing or blank
+     */
+    private void requireAuthorizationHeader(final String authorizationHeaderValue) {
         if (authorizationHeaderValue == null || authorizationHeaderValue.isBlank()) {
             LOGGER.warning("validateToken: Missing or blank Authorization header");
             throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Missing Authorization header");
         }
+    }
 
+    /**
+     * Requires the Authorization header to start with the Bearer prefix.
+     *
+     * @param authorizationHeaderValue raw Authorization header value
+     * @throws WebApplicationException if prefix is missing
+     */
+    private void requireBearerPrefix(final String authorizationHeaderValue) {
         if (!authorizationHeaderValue.startsWith(BEARER_PREFIX)) {
             LOGGER.warning("validateToken: Authorization header does not start with 'Bearer '");
             throw problem(Response.Status.UNAUTHORIZED, "Unauthorized",
                     "Authorization header must start with 'Bearer '");
         }
+    }
 
-        final String token = authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
+    /**
+     * Extracts the JWT part from the Authorization header (without 'Bearer').
+     *
+     * @param authorizationHeaderValue raw Authorization header value
+     * @return trimmed token string (maybe empty)
+     */
+    private String extractBearerToken(final String authorizationHeaderValue) {
+        return authorizationHeaderValue.substring(BEARER_PREFIX.length()).trim();
+    }
+
+    /**
+     * Requires a non-empty Bearer token value.
+     *
+     * @param token extracted token (without prefix)
+     * @throws WebApplicationException if empty
+     */
+    private void requireNonEmptyToken(final String token) {
         if (token.isEmpty()) {
             LOGGER.warning("validateToken: Bearer token is empty");
             throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Bearer token is empty");
         }
-        final boolean loggedIn = verifyThatUserIsLoggedIn();
-        if (!loggedIn) {
-            LOGGER.warning("validateToken: SecurityIdentity is anonymous or principal is missing");
-            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
+    }
+
+    /**
+     * Requires an authenticated principal to be present.
+     *
+     * @throws WebApplicationException if unauthenticated
+     */
+    private void requireLoggedIn() {
+        if (verifyThatUserIsLoggedIn()) {
+            return;
         }
+        LOGGER.warning("No authenticated principal found");
+        throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
+    }
+
+    /**
+     * Checks if a user is authenticated based on SecurityIdentity.
+     *
+     * @return true if a logged-in user exists
+     */
+    public boolean verifyThatUserIsLoggedIn() {
+        return identity != null
+                && !identity.isAnonymous()
+                && identity.getPrincipal() != null
+                && identity.getPrincipal().getName() != null;
     }
 
     /**
@@ -73,10 +133,7 @@ public class SecurityValidator {
      * @throws WebApplicationException if the role is missing
      */
     public void requireOrderServiceRole() {
-        if (!verifyThatUserIsLoggedIn()) {
-            LOGGER.warning("requireOrderServiceRole: no authenticated principal found");
-            throw problem(Response.Status.UNAUTHORIZED, "Unauthorized", "Invalid or expired token");
-        }
+        requireLoggedIn();
 
         if (!identity.hasRole(ROLE_ORDER_SERVICE)) {
             LOGGER.warning("requireOrderServiceRole: user is not in role '" + ROLE_ORDER_SERVICE + "'");
@@ -94,56 +151,65 @@ public class SecurityValidator {
         final String subject = jwt != null ? jwt.getSubject() : null;
 
         if (subject == null || subject.isBlank()) {
-            throw problem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is missing");
+            throw problem(Response.Status.UNAUTHORIZED,
+                    "Invalid Token",
+                    "Token subject is missing");
         }
 
         try {
             return UUID.fromString(subject);
         } catch (IllegalArgumentException e) {
-            throw problem(Response.Status.UNAUTHORIZED, "Invalid Token", "Token subject is not a valid UUID");
+            throw problem(Response.Status.UNAUTHORIZED,
+                    "Invalid Token",
+                    "Token subject is not a valid UUID", e);
         }
     }
 
     /**
-     * Checks if a user is authenticated based on SecurityIdentity.
+     * Creates a {@link WebApplicationException} with an RFC7807 Problem body.
      *
-     * @return true if a logged-in user exists
-     */
-    public boolean verifyThatUserIsLoggedIn() {
-        boolean loggedIn = identity != null
-                && !identity.isAnonymous()
-                && identity.getPrincipal() != null
-                && identity.getPrincipal().getName() != null;
-
-        if (!loggedIn) {
-            LOGGER.warning("verifyThatUserIsLoggedIn: no authenticated principal found");
-        }
-        return loggedIn;
-    }
-
-    /**
-     * Creates a Problem response and throws it as WebApplicationException.
-     *
-     * @param status http status
-     * @param title  title of problem
-     * @param detail detail message
-     * @return exception that can be thrown to abort the request
+     * @param status HTTP status to return
+     * @param title  short problem title
+     * @param detail human-readable problem details
+     * @return exception that carries the Problem response
      */
     public WebApplicationException problem(final Response.Status status,
                                            final String title,
                                            final String detail) {
+        return problem(status, title, detail, null);
+    }
 
-        Problem problem = new Problem();
-        problem.setStatus(status.getStatusCode());
-        problem.setTitle(title);
-        problem.setDetail(detail);
-        problem.setInstance(checkoutServiceBaseUrl);
+    /**
+     * Creates a {@link WebApplicationException} with an RFC7807 Problem body and an optional cause.
+     *
+     * <p>Use the {@code cause} variant only when rethrowing from a {@code catch} block.</p>
+     *
+     * @param status HTTP status to return
+     * @param title  short problem title
+     * @param detail human-readable problem details
+     * @param cause  underlying cause (perhaps {@code null})
+     * @return exception that carries the Problem response
+     */
+    public WebApplicationException problem(final Response.Status status,
+                                           final String title,
+                                           final String detail,
+                                           final Throwable cause) {
 
-        return new WebApplicationException(detail,
-                Response.status(status)
-                        .entity(problem)
-                        .type("application/problem+json")
-                        .build());
+        final Problem p = new Problem();
+        p.setStatus(status.getStatusCode());
+        p.setTitle(title);
+        p.setDetail(detail);
+        p.setInstance(checkoutServiceBaseUrl);
+
+        final Response r = Response.status(status)
+                .entity(p)
+                .type("application/problem+json")
+                .build();
+
+        if (cause == null) {
+            return new WebApplicationException(detail, r);
+        }
+        return new WebApplicationException(detail, cause, r);
     }
 
     /**

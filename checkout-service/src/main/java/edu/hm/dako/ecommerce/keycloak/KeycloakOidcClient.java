@@ -14,6 +14,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
@@ -103,7 +105,8 @@ public class KeycloakOidcClient {
                 return cachedAccessToken.get();
             }
 
-            String freshToken = fetchNewTokenFromKeycloak();
+            final String freshToken = fetchNewTokenFromKeycloak();
+
             if (freshToken == null || freshToken.isBlank()) {
                 throw new IOException("Keycloak did not return an access token");
             }
@@ -113,6 +116,7 @@ public class KeycloakOidcClient {
             cachedTokenExpEpochSeconds.set(exp);
 
             LOGGER.info("Fetched NEW service token (clientId=" + keycloakClientId + ", exp=" + exp + ")");
+
             return freshToken;
 
         } finally {
@@ -139,6 +143,7 @@ public class KeycloakOidcClient {
      * Fetches a new access token from Keycloak using client_credentials.
      *
      * @return a fresh raw access token (JWT) without "Bearer "
+     * @throws IOException if the OIDC call fails
      */
     private String fetchNewTokenFromKeycloak() throws IOException {
         OidcClientConfig cfg = new OidcClientConfig();
@@ -152,12 +157,14 @@ public class KeycloakOidcClient {
                 .subscribeAsCompletionStage()
                 .toCompletableFuture().join()) {
 
-            TokensHelper tokenHelper = new TokensHelper();
+            final TokensHelper tokenHelper = new TokensHelper();
             Tokens tokens = tokenHelper.getTokens(client)
                     .subscribeAsCompletionStage()
                     .toCompletableFuture().join();
 
             return tokens.getAccessToken();
+        } catch (CompletionException | CancellationException e) {
+            throw new IOException("Keycloak OIDC client call failed", e);
         }
     }
 
