@@ -235,11 +235,11 @@ public class AggregationService {
     }
 
     /**
-     * Receives the current balance of the webshop including the individual transactions.
-     * This endpoint can only be called by admin users.
+     * Receives the balance information from the Payment Service.
+     * Admins receive total shop revenue; regular users receive their personal balance.
      *
      * @param authorizationHeaderValue - the JWT token of the calling user.
-     * @return the current balance including the individual transactions.
+     * @return the balance data (total or personal) based on the user's role.
      */
     @GET
     @Path("balance")

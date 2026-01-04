@@ -2,6 +2,7 @@ package edu.hm.dako.ecommerce;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -44,22 +45,33 @@ public class AggregationPaymentMapper {
             for (edu.hm.dako.payment.model.Transaction clientTx : clientBalance.getTransactions()) {
                 localTransactions.add(mapTransaction(clientTx));
             }
+
+            Collections.reverse(localTransactions);
         }
         balance.setTransactions(localTransactions);
         return balance;
     }
 
     /**
-     * Helper method to map a single transaction entity.
+     * Maps a single transaction. If the transaction was cancelled,
+     * the revenue is forced to be negative to signal a 'Refund' to the frontend.
      *
      * @param clientTx The transaction from the payment client.
      * @return The mapped local {@link Transaction} object.
      */
     private Transaction mapTransaction(final edu.hm.dako.payment.model.Transaction clientTx) {
         final Transaction localTx = new Transaction();
+
         localTx.setOrderId(1);
         localTx.setCustomerId(clientTx.getUserId().toString());
-        localTx.setRevenue(round(clientTx.getAmount()));
+
+        double amount = round(clientTx.getAmount());
+
+        if ("CANCELLED".equals(clientTx.getStatus()) && amount > 0) {
+            amount = -amount;
+        }
+
+        localTx.setRevenue(amount);
         return localTx;
     }
 }
