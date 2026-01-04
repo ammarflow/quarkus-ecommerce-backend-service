@@ -56,7 +56,7 @@ public class BasketPricingCalculator {
 
             final int amount = Objects.requireNonNull(item.getAmount(), "amount must not be null");
             if (amount <= 0) {
-                throw new IllegalStateException("amount must be >= 1");
+                throw new IllegalArgumentException("amount must be >= 1");
             }
             total += amount * price;
         }
