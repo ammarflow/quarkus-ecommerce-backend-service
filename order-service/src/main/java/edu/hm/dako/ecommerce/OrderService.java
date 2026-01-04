@@ -133,7 +133,7 @@ public class OrderService implements OrderServiceApi {
      * @param token         The service token used for authentication.
      * @param reservationId The ID of the reservation that needs to be deleted.
      */
-    private void compensateProductReservation(String token, UUID reservationId) {
+    private void compensateProductReservation(final String token, final UUID reservationId) {
         if (reservationId == null) {
             return;
         }

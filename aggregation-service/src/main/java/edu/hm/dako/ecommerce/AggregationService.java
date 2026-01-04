@@ -67,11 +67,11 @@ public class AggregationService {
             return result;
 
         } catch (ApiException e) {
-            LOGGER.log(Level.SEVERE, "Order Service API Error: " + e.getMessage(), e);
-            throw new WebApplicationException("Order Service API Error: " + e.getMessage(), e, Response.Status.BAD_GATEWAY);
+            LOGGER.log(Level.SEVERE, "Order Service API Error", e);
+            throw new WebApplicationException("Order Service API Error", e, Response.Status.BAD_GATEWAY);
         } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable: " + e.getMessage(), e, Response.Status.SERVICE_UNAVAILABLE);
+            throw new WebApplicationException("Order Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -98,13 +98,12 @@ public class AggregationService {
 
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Failed to cancel order: " + e.getCode(), e);
-            throw new WebApplicationException("Could not cancel order: " + e.getMessage(), e,
-                    Response.Status.fromStatusCode(e.getCode()));
+            throw new WebApplicationException("Could not cancel order: ", e, Response.Status.BAD_GATEWAY);
         } catch (IllegalArgumentException e) {
-            throw new WebApplicationException("Invalid UUID format", Response.Status.BAD_REQUEST);
+            throw new WebApplicationException("Invalid UUID format", e, Response.Status.BAD_REQUEST);
         } catch (ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Order Service Unreachable", e);
-            throw new WebApplicationException("Order Service Unavailable", Response.Status.SERVICE_UNAVAILABLE);
+            throw new WebApplicationException("Order Service Unavailable", e, Response.Status.SERVICE_UNAVAILABLE);
         }
     }
 
