@@ -10,24 +10,21 @@ import edu.hm.dako.ecommerce.persistence.OrderEntity;
 import edu.hm.dako.ecommerce.persistence.OrderMapper;
 import edu.hm.dako.ecommerce.security.SecurityValidator;
 import edu.hm.dako.model.GetOrders200Response;
-import edu.hm.dako.model.Order;
 import edu.hm.dako.payment.PaymentServiceApi;
 import edu.hm.dako.payment.model.Transaction;
 import edu.hm.dako.product.ProductServiceApi;
 import edu.hm.dako.product.model.Reservation;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
 import java.io.IOException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 /**
  * Service implementation for managing e-commerce orders.
@@ -36,6 +33,7 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 @Transactional
 public class OrderService implements OrderServiceApi {
+
     private static final Logger LOGGER = Logger.getLogger(OrderService.class.getName());
 
     @Inject
@@ -53,8 +51,11 @@ public class OrderService implements OrderServiceApi {
     /**
      * Handles the creation of a new order from a validated basket.
      * Includes Idempotency Check and Saga Compensation logic.
+     * If any step (Product Reservation, Payment, Database Save) fails,
+     * the system initiates a compensation sequence to rollback changes in external services.
      *
      * @param basket The shopping basket from the checkout service.
+     * @throws WebApplicationException if the order processing fails at any stage.
      */
     public void handleNewOrder(final Basket basket) {
         if (dbService.existsByBasketId(basket.getBasketId())) {
@@ -62,102 +63,54 @@ public class OrderService implements OrderServiceApi {
             return;
         }
 
-        UUID localOrderId = UUID.randomUUID();
+        final UUID localOrderId = UUID.randomUUID();
+        final OrderEntity orderEntity = orderMapper.toEntity(basket, localOrderId);
         String token;
-        OrderEntity orderEntity;
 
         try {
-            orderEntity = orderMapper.toEntity(basket, localOrderId);
             token = "Bearer " + keycloakOidcClient.createClientToken();
-        } catch (IOException e) {
-            LOGGER.severe("Authentication failed before processing: " + e.getMessage());
-            throw new IllegalStateException("Auth Error", e);
-        }
 
-        try {
-            Reservation updateStatus = new Reservation();
-            updateStatus.setStatus("CONFIRMED");
+            confirmReservation(token, basket.getReservationId());
+            LOGGER.info("Product reservation confirmed: " + basket.getReservationId());
 
-            if (basket.getReservationId() != null) {
-                getProductServiceApi(token).confirmReservation(
-                        basket.getReservationId(),
-                        updateStatus,
-                        new HashMap<>()
-                );
-                LOGGER.info("Product reservation confirmed: " + basket.getReservationId());
-            }
-        } catch (ApiException e) {
-            LOGGER.severe("Failed to confirm reservation. Aborting order. Error: " + e.getMessage());
-            throw new IllegalStateException("Product Service failed", e);
-        }
+            updateTransaction(token, basket.getPaymentId(), localOrderId);
+            LOGGER.info("Payment transaction updated: " + basket.getPaymentId());
 
-        try {
-            if (basket.getPaymentId() != null) {
-                Transaction updateRequest = new Transaction();
-                updateRequest.setOrderId(orderEntity.getOrderId());
-
-                getPaymentServiceApi(token).updateTransaction(basket.getPaymentId(), updateRequest);
-                LOGGER.info("Payment transaction updated: " + basket.getPaymentId());
-            }
-        } catch (ApiException e) {
-            LOGGER.severe("Payment update failed! Initiating rollback of product reservation...");
-            compensateProductReservation(token, basket.getReservationId());
-
-            throw new IllegalStateException("Payment Service failed, rolled back reservation", e);
-        }
-
-        try {
             dbService.createOrder(orderEntity);
             LOGGER.info("Order persisted successfully: " + orderEntity.getOrderId());
-        } catch (PersistenceException e) {
-            LOGGER.severe("Database save failed! Initiating full rollback (Payment + Reservation)...");
 
-            if (basket.getPaymentId() != null) {
-                try {
-                    getPaymentServiceApi(token).cancelTransaction(basket.getPaymentId());
-                    LOGGER.info("Rollback: Payment cancelled.");
-                } catch (ApiException | ProcessingException ex) {
-                    LOGGER.severe("CRITICAL: Failed to rollback Payment! Manual check required.");
-                }
+        } catch (IOException | ApiException e) {
+            LOGGER.log(Level.SEVERE, "Saga failed! Initiating Compensation. Reason: " + e.getMessage(), e);
+
+            try {
+                String rollbackToken = "Bearer " + keycloakOidcClient.createClientToken();
+                cleanupExternalServices(rollbackToken, basket.getReservationId(), basket.getPaymentId());
+            } catch (IOException ex) {
+                LOGGER.severe("CRITICAL: Could not get token for rollback! Data inconsistency possible.");
             }
 
-            compensateProductReservation(token, basket.getReservationId());
-
-            throw new IllegalStateException("Database save failed, order processing aborted.", e);
+            throw new WebApplicationException("Order processing failed", e, Response.Status.BAD_GATEWAY);
         }
     }
 
     /**
-     * Helper method to rollback a confirmed reservation in case of subsequent errors.
+     * Cancels an existing order.
+     * Triggers compensation in Payment and Product services before deleting the local order.
      *
-     * @param token         The service token used for authentication.
-     * @param reservationId The ID of the reservation that needs to be deleted.
+     * @param orderId                  The UUID of the order to cancel.
+     * @param authorizationHeaderValue The JWT token of the calling user.
      */
-    private void compensateProductReservation(final String token, final UUID reservationId) {
-        if (reservationId == null) {
-            return;
-        }
-        try {
-            getProductServiceApi(token).deleteReservation(reservationId);
-            LOGGER.info("Rollback successful: Reservation " + reservationId + " deleted.");
-        } catch (ApiException ex) {
-            LOGGER.severe("CRITICAL: Rollback failed for reservation " + reservationId + ". " + ex.getMessage());
-        }
-    }
-
     @Override
     public void cancelOrder(final UUID orderId, final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
-        UUID userId = securityValidator.getUserId();
 
         OrderEntity entity = dbService.findOrderByOrderId(orderId);
-
         if (entity == null) {
             securityValidator.throwProblem(Response.Status.NOT_FOUND, "Not Found", "Order not found");
             return;
         }
 
-        if (!entity.getUserId().equals(userId)) {
+        if (!entity.getUserId().equals(securityValidator.getUserId())) {
             securityValidator.throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Not your order");
             return;
         }
@@ -165,54 +118,99 @@ public class OrderService implements OrderServiceApi {
         try {
             String serviceToken = "Bearer " + keycloakOidcClient.createClientToken();
 
-            if (entity.getReservationId() != null) {
-                try {
-                    getProductServiceApi(serviceToken).deleteReservation(entity.getReservationId());
-                } catch (ApiException e) {
-                    LOGGER.warning("Could not delete reservation: " + e.getMessage());
-                }
-            }
-
-            if (entity.getPaymentId() != null) {
-                getPaymentServiceApi(serviceToken).cancelTransaction(entity.getPaymentId());
-            }
+            cleanupExternalServices(serviceToken, entity.getReservationId(), entity.getPaymentId());
 
             dbService.deleteOrder(entity);
             LOGGER.info("Order deleted successfully.");
 
         } catch (IOException e) {
-            LOGGER.severe("Keycloak Auth failed: " + e.getMessage());
-            securityValidator.throwProblem(Response.Status.INTERNAL_SERVER_ERROR, "Internal Error", "Auth failed");
-        } catch (ApiException e) {
-            LOGGER.severe("Failed to cancel payment via API: " + e.getResponseBody());
-            securityValidator.throwProblem(Response.Status.BAD_GATEWAY, "Cancel Failed", "Upstream service failed");
+            LOGGER.severe("Keycloak Auth failed during cancel: " + e.getMessage());
+            throw new WebApplicationException("Internal Error: Auth failed", Response.Status.INTERNAL_SERVER_ERROR);
         }
     }
 
+    /**
+     * Retrieves all orders for the authenticated user.
+     *
+     * @param authorizationHeaderValue The JWT token of the calling user.
+     * @return A list of orders belonging to the user.
+     */
     @Override
     public GetOrders200Response getOrders(final String authorizationHeaderValue) {
         securityValidator.validateToken(authorizationHeaderValue);
-        UUID userId = securityValidator.getUserId();
-
-        List<OrderEntity> entities = dbService.findOrdersByUserId(userId);
-        List<Order> orders = entities.stream()
-                .map(orderMapper::toOrder)
-                .collect(Collectors.toList());
 
         GetOrders200Response response = new GetOrders200Response();
-        response.setOrders(orders);
+        response.setOrders(dbService.findOrdersByUserId(securityValidator.getUserId()).stream()
+                .map(orderMapper::toOrder)
+                .toList());
         return response;
     }
 
+    /**
+     * Confirms the product reservation in the Product Service.
+     *
+     * @param token         The service-to-service authentication token.
+     * @param reservationId The UUID of the reservation to confirm.
+     * @throws ApiException if the Product Service returns an error.
+     */
+    private void confirmReservation(final String token, final UUID reservationId) throws ApiException {
+        if (reservationId != null) {
+            Reservation updateStatus = new Reservation();
+            updateStatus.setStatus("CONFIRMED");
+            getProductServiceApi(token).confirmReservation(reservationId, updateStatus, new HashMap<>());
+        }
+    }
+
+    /**
+     * Updates the transaction in the Payment Service with the Order ID.
+     *
+     * @param token     The service-to-service authentication token.
+     * @param paymentId The UUID of the payment transaction.
+     * @param orderId   The UUID of the created order.
+     * @throws ApiException if the Payment Service returns an error.
+     */
+    private void updateTransaction(final String token, final UUID paymentId, final UUID orderId) throws ApiException {
+        if (paymentId != null) {
+            Transaction updateRequest = new Transaction();
+            updateRequest.setOrderId(orderId);
+            getPaymentServiceApi(token).updateTransaction(paymentId, updateRequest);
+        }
+    }
+
+    /**
+     * Compensates (rolls back) actions on external services.
+     * Used both in Saga error handling and Order Cancellation.
+     *
+     * @param token         The service-to-service authentication token.
+     * @param reservationId The UUID of the reservation to delete (can be null).
+     * @param paymentId     The UUID of the transaction to cancel (can be null).
+     */
+    private void cleanupExternalServices(final String token, final UUID reservationId, final UUID paymentId) {
+        if (reservationId != null) {
+            try {
+                getProductServiceApi(token).deleteReservation(reservationId);
+                LOGGER.info("Rollback: Reservation " + reservationId + " deleted.");
+            } catch (ApiException e) {
+                LOGGER.severe("CRITICAL: Failed to rollback reservation " + reservationId + ": " + e.getMessage());
+            }
+        }
+        if (paymentId != null) {
+            try {
+                getPaymentServiceApi(token).cancelTransaction(paymentId);
+                LOGGER.info("Rollback: Transaction " + paymentId + " cancelled.");
+            } catch (ApiException e) {
+                LOGGER.warning("Failed to cancel transaction (might not be processed yet): " + e.getMessage());
+            }
+        }
+    }
+
     private ProductServiceApi getProductServiceApi(final String authorizationHeaderValue) {
-        String productServiceBasePath = "http://localhost:8082";
-        ApiClient apiClient = getApiClient(productServiceBasePath, authorizationHeaderValue);
+        ApiClient apiClient = getApiClient("http://localhost:8082", authorizationHeaderValue);
         return new ProductServiceApi(apiClient);
     }
 
     private PaymentServiceApi getPaymentServiceApi(final String authorizationHeaderValue) {
-        String paymentServiceBasePath = "http://localhost:8081";
-        ApiClient apiClient = getApiClient(paymentServiceBasePath, authorizationHeaderValue);
+        ApiClient apiClient = getApiClient("http://localhost:8081", authorizationHeaderValue);
         return new PaymentServiceApi(apiClient);
     }
 
