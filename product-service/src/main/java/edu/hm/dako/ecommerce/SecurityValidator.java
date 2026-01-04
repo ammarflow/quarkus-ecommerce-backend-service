@@ -51,18 +51,8 @@ public class SecurityValidator {
      * @param roleName The specific role required to access the protected resource (e.g., 'webshopadmin').
      */
     public void ensureUserHasRole(final String roleName) {
-        if (!userHasRole(roleName)) {
+        if (securityIdentity == null || securityIdentity.isAnonymous() || !securityIdentity.hasRole(roleName)) {
             utils.throwProblem(Response.Status.FORBIDDEN, "Forbidden", "Access Denied. Required role: " + roleName);
         }
-    }
-
-    /**
-     * Checks if the user has a specific role without throwing an exception.
-     *
-     * @param roleName The specific role required to access the protected resource (e.g., 'webshopadmin').
-     * @return true if the user has the role, false otherwise.
-     */
-    public boolean userHasRole(final String roleName) {
-        return securityIdentity != null && !securityIdentity.isAnonymous() && securityIdentity.hasRole(roleName);
     }
 }
