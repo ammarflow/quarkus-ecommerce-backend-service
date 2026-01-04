@@ -151,7 +151,7 @@ public class AggregationService {
     public Product addProduct(final Product productData, @HeaderParam("Authorization") final String authorizationHeaderValue) {
         validateToken(authorizationHeaderValue);
 
-        if (!verifyThatUserIsInRole("webshopadmin")) {
+        if (!verifyThatUserIsInRole(ROLE_ADMIN)) {
             LOGGER.warning("User tried to add product without admin rights.");
             throw new WebApplicationException("Admins only", Response.Status.FORBIDDEN);
         }
