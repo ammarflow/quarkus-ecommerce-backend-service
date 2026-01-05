@@ -30,6 +30,16 @@ public class BasketEntity {
     @Column(name = "reservation_id")
     private UUID reservationId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "publish_state", nullable = false)
+    private PublishState publishState = PublishState.NEW;
+
+    @Column(name = "publish_attempts", nullable = false)
+    private int publishAttempts = 0;
+
+    @Column(name = "last_publish_error", length = 1000)
+    private String lastPublishError;
+
     @OneToMany(mappedBy = "basket", cascade = CascadeType.ALL,
             orphanRemoval = true, fetch = FetchType.LAZY)
     private List<BasketItemEntity> basketItems = new ArrayList<>();
@@ -72,6 +82,48 @@ public class BasketEntity {
 
     public void setReservationId(final UUID reservationId) {
         this.reservationId = reservationId;
+    }
+
+    public PublishState getPublishState() {
+        return publishState;
+    }
+
+    /**
+     * Sets the publishing state of this basket.
+     *
+     * @param publishState new publish state (must not be {@code null})
+     * @throws IllegalArgumentException if {@code publishState} is {@code null}
+     */
+    public void setPublishState(final PublishState publishState) {
+        if (publishState == null) {
+            throw new IllegalArgumentException("publishState must not be null");
+        }
+        this.publishState = publishState;
+    }
+
+    public int getPublishAttempts() {
+        return publishAttempts;
+    }
+
+    /**
+     * Sets the number of publish attempts for this basket.
+     *
+     * @param publishAttempts number of attempts (must be >= 0)
+     * @throws IllegalArgumentException if {@code publishAttempts} is negative
+     */
+    public void setPublishAttempts(final int publishAttempts) {
+        if (publishAttempts < 0) {
+            throw new IllegalArgumentException("publishAttempts must be >= 0");
+        }
+        this.publishAttempts = publishAttempts;
+    }
+
+    public String getLastPublishError() {
+        return lastPublishError;
+    }
+
+    public void setLastPublishError(final String lastPublishError) {
+        this.lastPublishError = lastPublishError;
     }
 
     public List<BasketItemEntity> getBasketItems() {

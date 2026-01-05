@@ -22,11 +22,15 @@ public class BasketEventPublisher {
     /**
      * Publishes a "BASKET_CREATED" event for the given basket id.
      *
-     * @param basketId basket id to publish
-     * @throws IllegalStateException if publishing fails
+     * @param basketId basket id to publish (must not be null)
+     * @throws BasketPublishException if publishing fails or basketId is null
      */
-    public void publishBasketEvent(final UUID basketId) {
-        BasketEvent event = new BasketEvent();
+    public void publishBasketEvent(final UUID basketId) throws BasketPublishException {
+        if (basketId == null) {
+            throw new BasketPublishException("basketId must not be null");
+        }
+
+        final BasketEvent event = new BasketEvent();
         event.setBasketId(basketId);
         event.setEventType("BASKET_CREATED");
 
@@ -34,7 +38,7 @@ public class BasketEventPublisher {
             kafkaService.publishEvent(event);
             LOGGER.info("BasketEvent published, basketId=" + basketId);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not publish basket event", e);
+            throw new BasketPublishException("Could not publish basket event, basketId=" + basketId, e);
         }
     }
 }
