@@ -65,7 +65,6 @@ public class AggregationService {
                 result.add(orderMapper.toLocalOrder(clientOrder));
             }
             return result;
-
         } catch (ApiException e) {
             LOGGER.log(Level.SEVERE, "Order Service API Error", e);
             throw new WebApplicationException("Order Service API Error", e, Response.Status.BAD_GATEWAY);
