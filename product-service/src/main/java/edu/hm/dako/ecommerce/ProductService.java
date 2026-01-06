@@ -141,15 +141,13 @@ public class ProductService implements ProductServiceApi {
      * Runs every 60 seconds and removes PENDING reservations older than 15 minutes.
      * Exceptions are not caught here but handled by the Quarkus Scheduler framework.
      */
-    @Scheduled(every = "10s")
+    @Scheduled(every = "60s")
     public void pruneExpiredReservations() {
-        LOGGER.info("Scheduler: Checking for expired reservations...");
-        LocalDateTime expirationLimit = LocalDateTime.now().minusSeconds(30);
+        LocalDateTime expirationLimit = LocalDateTime.now().minusMinutes(15);
 
         List<ReservationEntity> pendingReservations = dbService.getPendingReservations();
 
         for (ReservationEntity reservation : pendingReservations) {
-            LOGGER.info("Checking ID: " + reservation.getId() + " | Created: " + reservation.getCreationTimestamp());
             if (reservation.getCreationTimestamp().isBefore(expirationLimit)) {
 
                 LOGGER.info("Scheduler: Found expired reservation " + reservation.getId());
