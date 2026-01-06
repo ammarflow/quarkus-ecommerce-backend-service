@@ -24,19 +24,14 @@ public class AggregationProductMapper {
         }
 
         Product localProduct = new Product();
-        if (clientProduct.getId() != null) {
-            localProduct.setId(clientProduct.getId().toString());
-        }
 
+        localProduct.setId(clientProduct.getId().toString());
         localProduct.setName(clientProduct.getName());
         localProduct.setPrice(clientProduct.getPrice());
         localProduct.setStock(clientProduct.getStock());
         localProduct.setShortDesc(clientProduct.getShortDescription());
         localProduct.setDescription(clientProduct.getDescription());
-
-        if (clientProduct.getProductType() != null) {
-            localProduct.setType(clientProduct.getProductType());
-        }
+        localProduct.setType(clientProduct.getProductType());
 
         return localProduct;
     }
