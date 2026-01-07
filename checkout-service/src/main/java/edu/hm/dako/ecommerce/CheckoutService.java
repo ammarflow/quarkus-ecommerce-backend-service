@@ -333,6 +333,11 @@ public class CheckoutService implements CheckoutServiceApi {
         }
     }
 
+    /**
+     * Cancels the given payment transaction if possible.
+     *
+     * @param transactionId transaction id to cancel (maybe {@code null})
+     */
     private void cancelPayment(final UUID transactionId) {
         if (transactionId == null) {
             return;
