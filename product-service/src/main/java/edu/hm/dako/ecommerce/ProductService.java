@@ -169,6 +169,10 @@ public class ProductService implements ProductServiceApi {
             utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid Price", "Price cannot be negative");
         }
 
+        if (product.getStock() == null || product.getStock() <= 0) {
+            utils.throwProblem(Response.Status.BAD_REQUEST, "Invalid stock amount", "Stock cannot be zero or negative");
+        }
+
         String priceText = String.valueOf(product.getPrice());
         int dotIndex = priceText.indexOf('.');
 
