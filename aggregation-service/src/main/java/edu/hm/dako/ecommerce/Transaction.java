@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class Transaction {
 
     @JsonProperty("orderId")
-    private long orderId;
+    private String orderId;
 
     @JsonProperty("customerId")
     private String customerId;
@@ -16,11 +16,11 @@ public class Transaction {
     @JsonProperty("revenue")
     private double revenue;
 
-    public long getOrderId() {
+    public String getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(final long orderId) {
+    public void setOrderId(final String orderId) {
         this.orderId = orderId;
     }
 

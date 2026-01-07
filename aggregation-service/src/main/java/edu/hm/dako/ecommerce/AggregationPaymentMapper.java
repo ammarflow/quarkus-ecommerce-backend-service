@@ -53,8 +53,8 @@ public class AggregationPaymentMapper {
     }
 
     /**
-     * Maps a single transaction. If the transaction was cancelled,
-     * the revenue is forced to be negative to signal a 'Refund' to the frontend.
+     * Maps a single transaction. Replaces hardcoded values with dynamic data
+     * and implements refund detection logic.
      *
      * @param clientTx The transaction from the payment client.
      * @return The mapped local {@link Transaction} object.
@@ -62,11 +62,15 @@ public class AggregationPaymentMapper {
     private Transaction mapTransaction(final edu.hm.dako.payment.model.Transaction clientTx) {
         final Transaction localTx = new Transaction();
 
-        localTx.setOrderId(1);
+        if (clientTx.getOrderId() != null) {
+            localTx.setOrderId(clientTx.getOrderId().toString());
+        } else {
+            localTx.setOrderId("No Order ID");
+        }
+
         localTx.setCustomerId(clientTx.getUserId().toString());
 
         double amount = round(clientTx.getAmount());
-
         if ("CANCELLED".equals(clientTx.getStatus()) && amount > 0) {
             amount = -amount;
         }
