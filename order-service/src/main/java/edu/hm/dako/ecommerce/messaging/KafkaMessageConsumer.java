@@ -14,6 +14,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.WebApplicationException;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
 
@@ -89,8 +90,14 @@ public class KafkaMessageConsumer {
         } catch (JsonProcessingException e) {
             LOGGER.log(Level.SEVERE, "Failed to parse Kafka JSON", e);
             return message.ack();
-        } catch (IOException | ApiException e) {
-            LOGGER.log(Level.SEVERE, "Error during message processing: " + e.getMessage(), e);
+        } catch (WebApplicationException e) {
+            LOGGER.log(Level.SEVERE, "Order processing failed permanently (e.g. Payment Error). Discarding message. Error: " + e.getMessage());
+            return message.ack();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Technical error during message processing: " + e.getMessage(), e);
+            throw new IllegalStateException(e);
+        } catch (ApiException e) {
+            LOGGER.log(Level.SEVERE, "Couldn´t reach service: " + e.getMessage(), e);
             throw new IllegalStateException(e);
         }
 

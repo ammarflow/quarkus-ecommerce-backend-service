@@ -16,7 +16,9 @@ import edu.hm.dako.product.ProductServiceApi;
 import edu.hm.dako.product.model.Reservation;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
@@ -79,7 +81,7 @@ public class OrderService implements OrderServiceApi {
             dbService.createOrder(orderEntity);
             LOGGER.info("Order persisted successfully: " + orderEntity.getOrderId());
 
-        } catch (IOException | ApiException e) {
+        } catch (IOException | ApiException | PersistenceException | ProcessingException e) {
             LOGGER.log(Level.SEVERE, "Saga failed! Initiating Compensation. Reason: " + e.getMessage(), e);
 
             try {
