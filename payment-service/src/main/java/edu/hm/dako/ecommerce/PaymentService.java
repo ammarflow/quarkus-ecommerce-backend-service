@@ -106,7 +106,9 @@ public class PaymentService implements PaymentServiceApi {
             creditEntity.setBalance(newBalance);
             dbService.updateUserCredit(creditEntity);
             LOGGER.info("[TRANSACTION UPDATE] Status: CANCELLED | ID: " + transactionId
-                    + " | Action: Refunded " + transactionEntity.getAmount() + " to User " + transactionEntity.getUserId());
+                    + " | User: " + transactionEntity.getUserId()
+                    + " | Refunded: " + transactionEntity.getAmount()
+                    + " | New Total Balance: " + creditEntity.getBalance());
         }
 
         transactionEntity.setStatus(STATUS_CANCELLED);
@@ -154,8 +156,10 @@ public class PaymentService implements PaymentServiceApi {
 
         dbService.saveTransaction(entity);
 
-        LOGGER.info("[TRANSACTION START] Status: PENDING | ID: " + entity.getTransactionId()
-                + " | Action: Reserved " + amount + " for User " + targetUserId);
+        LOGGER.info("[TRANSACTION START] Status: PENDING"
+                + " | User: " + targetUserId
+                + " | Price: " + amount
+                + " | Remaining Credits: " + credit.getBalance());
 
         return mapEntityToDto(entity);
     }
